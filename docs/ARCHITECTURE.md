@@ -288,36 +288,59 @@ is `ADDITIONAL_INFO`; if it conflicts with existing values it goes to manual
 review (rule 8). The reviewer's decision creates a new version
 (`source = manual`).
 
-## 7. Data model (draft, finalized in Phase 3)
+## 7. Data model (implemented in Phase 3 — `app/db.py`, DECISIONS D10)
 
-Historical tables are **append-only** (no updates or deletes):
-`emails` (content columns), `response_versions`, `representatives`,
-`processing_logs`.
+SQLite (`sqlite3`, STRICT tables), schema version tracked with
+`PRAGMA user_version` (currently 1). Historical records are **append-only**
+and protected by triggers: `emails` (content and metadata), `response_versions`,
+`representatives`, `processing_logs`; `organizations` are import-only.
 
-**organizations** — id, name, normalized_name, invited_contact_email
-(normalized, unique), email_domain, invitation_thread_id
+**organizations** — organization_id (CSV ID, primary key), organization_name,
+normalized_name (NFC + casefold + collapsed spaces), invited_contact_email
+(normalized, unique), email_domain (derived from the contact address; not
+unique), invitation_thread_id (unique)
 
-**emails** — id, source, provider_message_id (unique with source),
-rfc_message_id, thread_id, sender_email_normalized, subject, body,
-received_at, content_fingerprint, duplicate_of_email_id,
-matched_organization_id, match_method, processing_state
-(`processing_state` is the only mutable column; every change is logged)
+**emails** — id, source (`demo`/`gmail`), provider_message_id (unique with
+source), rfc_message_id, thread_id, sender_email_normalized, subject, body,
+received_at (ISO 8601 with timezone; ordered by `julianday`),
+content_fingerprint (SHA-256 hex), duplicate_of_email_id,
+matched_organization_id, match_method, processing_state.
+Content and metadata are immutable. `matched_organization_id` +
+`match_method` are **write-once** (NULL → value, both together, never at
+insert) and every assignment is logged. `processing_state` changes are
+logged automatically. A duplicate must reference an existing **canonical**
+email (itself not a duplicate) with the same fingerprint; its state is
+`DUPLICATE_CONTENT` and terminal.
 
-**responses** — one per organization (current-state pointer):
-id, organization_id (unique), current_version_id, needs_manual_review,
-review_reasons, updated_at
+**responses** — one per organization: id, organization_id (unique),
+current_version_id (deferred FK; must point to the latest version of this
+response, only forward), needs_manual_review, review_reasons, updated_at.
+The review fields are the **organization-level** state: the current
+version's own reasons plus reasons of the organization's emails still in
+`NEEDS_REVIEW` (recomputed by the data layer).
 
-**response_versions** — id, response_id, version_number, response_type,
-status, attending_count_stated, rejection_reason, contact_details,
-evidence, missing_fields, source (`ai` / `manual`), source_email_id,
-created_at
+**response_versions** — id, response_id, version_number (sequential),
+response_type (`INITIAL_REPLY` / `CORRECTION` / `ADDITIONAL_INFO`; NULL for
+manual), status (the organization's **effective** status after applying the
+email, always one of the four), attending_count_stated, rejection_reason,
+contact_details, evidence, missing_fields, needs_manual_review and
+review_reasons (the version's own review state, kept forever), source
+(`ai` / `manual`), source_email_id (unique when present: one version per
+email; never a duplicate), created_at
 
 **representatives** — id, response_version_id, order_index, first_name,
-last_name, position, email_normalized, missing_fields
-(no upper limit per version; more than two are kept and flagged)
+last_name, position, email_normalized (unique per version when present),
+missing_fields. No upper limit; rows can be added only while their version
+is being created.
 
-**processing_logs** — id, email_id, step, result, ai_output (validated
-JSON; no secrets), error, created_at
+**processing_logs** — id, email_id, step, result (validated per step),
+ai_output (JSON object; secret-like strings redacted), error (redacted,
+≤ 2000 characters), created_at
+
+**Contact addresses:** `organizations.invited_contact_email` is the canonical
+invited contact and is never overwritten; `emails.sender_email_normalized` is
+the actual sender; `response_sender_email` is derived from the source email of
+the relevant version.
 
 ## 8. Google Sheets
 
@@ -363,8 +386,9 @@ JSON; no secrets), error, created_at
 
 ## 11. Project structure
 
-Existing (Phase 1): `app/__init__.py`, `app/config.py`, `app/main.py`
-(Streamlit entry point), `tests/`, `docs/`.
+Existing: `app/__init__.py`, `app/config.py`, `app/main.py` (Streamlit entry
+point) — Phase 1; `data/demo/` — Phase 2; `app/db.py` — Phase 3; `tests/`,
+`docs/`.
 
 Planned, added only in their phases:
 

@@ -351,6 +351,25 @@ def test_manual_review_fields_agree_with_current_response(expected):
         assert current["status"] in STATUSES
 
 
+def test_contact_email_is_invited_contact_and_sender_is_separate(orgs_by_id, emails_by_id,
+                                                                 expected):
+    """contact_email = canonical invited contact; response_sender_email = actual
+    sender of the current version's source email (D10 / C4)."""
+    for record in expected:
+        current = record["expected_current_response_after_processing"]
+        org = orgs_by_id[record["organization_id"]]
+        source_email = emails_by_id[current["source_provider_message_id"]]
+        assert current["contact_email"] == org["invited_contact_email"]
+        assert current["response_sender_email"] == source_email["sender_email"]
+
+    alt = expected[[r["provider_message_id"] for r in expected].index("demo-006")]
+    current = alt["expected_current_response_after_processing"]
+    assert current["contact_email"] == "secretary@caspian-data-institute.example.test"
+    assert current["response_sender_email"] == "a.petrova@caspian-data-institute.example.test"
+    assert current["contact_email"] != current["response_sender_email"]
+    assert emails_by_id["demo-006"]["sender_email"] == "a.petrova@caspian-data-institute.example.test"
+
+
 # ---------- 16–17: content duplicate (D4) ----------
 
 def test_email_010_is_exact_content_duplicate_of_001(emails_by_id, expected_by_id):

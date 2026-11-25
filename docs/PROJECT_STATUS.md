@@ -4,9 +4,9 @@ Last updated: 2026-11-25
 
 ## Current phase
 
-None in progress. **Phase 0, Phase 1 and Phase 2 are COMPLETE and
-approved.** Phase 3 (Database and Data Models) is **NOT STARTED** and awaits
-explicit project owner approval.
+**Phase 3 — Database and Data Models**: implemented and verified;
+**uncommitted, awaiting project owner review**. Phase 0, Phase 1 and Phase 2
+are COMPLETE and approved.
 
 ## Completed phases
 
@@ -80,14 +80,56 @@ version 1 and its `MORE_THAN_TWO_REPRESENTATIVES` reason stay in history.
 - [x] Committed (`cc42d6a`) and pushed; local `main` and `origin/main`
   synchronized at `cc42d6a` (0 ahead / 0 behind)
 
+## Phase 3 (implemented and verified — uncommitted, awaiting review)
+
+Files:
+
+- `app/db.py` — new: SQLite schema (6 STRICT tables, 4 indexes, 24 triggers),
+  `PRAGMA user_version` = 1, connections (foreign keys on, 5 s busy timeout),
+  explicit transactions with rollback, idempotent `init_db`, organization CSV
+  import, email insert, write-once match assignment, processing-state updates,
+  processing logs with secret redaction, response version creation, review-state
+  aggregation, read-only history helpers
+- `tests/test_db.py` — new: 84 tests (temporary databases only)
+- `data/demo/expected_results.json`, `data/demo/README.md`,
+  `tests/test_demo_dataset.py` — owner-approved fixture fix: demo-006
+  `contact_email` = invited contact; `response_sender_email` added to every
+  expected current response; new test for the distinction
+- `.gitignore` — added `*.db-journal`, `*.db-wal`, `*.db-shm` (C8)
+- `docs/ARCHITECTURE.md` §7 / §11, `docs/DECISIONS.md` (D10) — updated
+
+- [x] All six tables, constraints, indexes and triggers created; repeat
+  initialization is harmless; unsupported schema versions refused
+- [x] Organization import: first run 7 inserted / 0 unchanged, second run
+  0 inserted / 7 unchanged (verified on a database file via `DATABASE_PATH`);
+  conflicts raise and roll back
+- [x] History protection: versions, representatives, logs, organizations
+  cannot be updated or deleted; finalized versions accept no representatives;
+  pointer only forward to the latest own version; one version per source email
+- [x] Canonical duplicates: existing original, same fingerprint, never itself,
+  no chains; duplicates terminal and never a version source
+- [x] Review state: version-level reasons preserved; organization-level state
+  keeps independent pending email issues after a correction
+- [x] Fixture replay 002 → 007, 008 → 009 and 006 (alternative sender)
+  matches `expected_results.json`
+- [x] Contact distinction: `contact_email` = invited contact,
+  `response_sender_email` = actual sender (verified in fixtures and database)
+- [x] Full test suite: 127 passed (5 Phase 1 + 38 Phase 2 + 84 Phase 3)
+- [x] Streamlit still starts (health `ok`); no new dependencies;
+  `app/main.py`, `app/config.py`, `requirements.txt`, dataset unchanged
+- [ ] Owner review and approval
+- [ ] Commit and push (only after approval)
+
 ## Pending tasks
 
-- Phases 3–12 per the approved roadmap. Not started.
+- Phase 3: owner review, approval, commit.
+- Phases 4–12 per the approved roadmap. Not started.
 
 ## Approved technical decisions
 
 - A1–A9 (owner decisions) — `docs/DECISIONS.md`
-- D1–D9 (technical decisions, refined) — `docs/DECISIONS.md`
+- D1–D9 (technical decisions) — `docs/DECISIONS.md`
+- D10 (database implementation, C1–C9) — `docs/DECISIONS.md`
 
 ## Known issues / blockers
 
@@ -98,8 +140,19 @@ version 1 and its `MORE_THAN_TWO_REPRESENTATIVES` reason stay in history.
 - Demo dataset expected results are ground truth for later phases; they are
   not evidence that any analyzer or processing logic works (not yet built).
 - GitHub CLI (`gh`) is not installed (not required so far).
+- Resolved (owner-approved fixture fix): demo-006 `contact_email` is now the
+  canonical invited contact (`secretary@caspian-data-institute.example.test`);
+  every expected current response also records `response_sender_email`
+  (demo-006: `a.petrova@caspian-data-institute.example.test`). Email metadata,
+  the AI schema and all other expected results are unchanged.
 
 ## Latest successful verification
+
+2026-11-25 — Phase 3 database checks: 127 tests passed (84 database tests on
+temporary databases; demo-006 fixture fix verified); organization import 7/0 then 0/7 on a database file;
+Streamlit health `ok`; `git diff --check` clean; no secrets in changed files
+(only the redaction regex and a fake test value); no database files inside the
+project folder; unrelated files unchanged.
 
 2026-11-25 — Phase 2 dataset checks: JSON/CSV parse; IDs, references,
 timestamps, ordering, schema keys, evidence quotes, D4 fingerprint, D5
@@ -117,5 +170,5 @@ request returns 404); local `main` and `origin/main` synchronized at
 
 ## Next approved step
 
-None. Phase 3 — Database and Data Models is NOT STARTED and requires
-explicit project owner approval.
+None. Waiting for owner review of Phase 3. Phase 4 — AI Email Analyzer is NOT STARTED
+and requires explicit approval.

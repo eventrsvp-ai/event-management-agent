@@ -107,6 +107,15 @@ Sütunlar: `organization_id`, `organization_name`, `invited_contact_email`,
 `expected_review_reasons` (emaldan sonra cari cavab üçün),
 `expected_current_response_after_processing`, `expected_duplicate_of`.
 
+Cari cavabda iki əlaqə ünvanı fərqləndirilir:
+
+- `contact_email` — həmişə təşkilatın `organizations.csv`-dəki ilkin dəvət
+  ünvanı (`invited_contact_email`); alternativ göndərən onu əvəz etmir.
+- `response_sender_email` — cari versiyanın mənbə məktubunu faktiki göndərən
+  ünvan. Məsələn, `demo-006`: `contact_email` =
+  `secretary@caspian-data-institute.example.test`, `response_sender_email` =
+  `a.petrova@caspian-data-institute.example.test`.
+
 ## Əl ilə yoxlama qaydası
 
 1. Layihə qovluğunda testləri işə salın:
