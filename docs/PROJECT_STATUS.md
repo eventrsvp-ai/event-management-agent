@@ -4,53 +4,61 @@ Last updated: 2026-11-25
 
 ## Current phase
 
-**Phase 1 — Environment and Repository** (complete except the initial
-commit, which awaits explicit approval)
+**Phase 1 — Environment and Repository** (incomplete: GitHub remote
+repository not yet created).
 
 ## Completed phases
 
-- Phase 0 — Project Planning (deliverables in `docs/`; Phase 1 instruction
-  received after their presentation)
+- **Phase 0 — Project Planning** — approved by the project owner on
+  2026-11-25; finalized in commit `docs: finalize Event Management Agent
+  Phase 0`.
 
-## Current tasks (Phase 1)
+## Phase 0 (complete)
 
-- [x] Inspect existing environment (Python 3.13.14 venv, Git 2.56.1; GitHub CLI not installed)
-- [x] Local Git repository initialized (branch `main`)
-- [ ] GitHub remote repository — must be created by the user on github.com (no `gh` CLI); not connected
-- [x] Python virtual environment `.venv` (Python 3.13.14)
-- [x] Project structure: `app/`, `tests/`, `docs/`
-- [x] `requirements.txt` — streamlit 1.67.0, python-dotenv 1.2.4, pytest 9.2.0
-- [x] `.gitignore` — verified to ignore `.env`, `.venv/`, `*.db`, `credentials/`
-- [x] `.env.example` — placeholders only, no secrets
-- [x] Configuration loader `app/config.py`
-- [x] Minimal entry point `app/main.py` (Azerbaijani text)
-- [x] Verification: tests and Streamlit startup
-- [ ] Initial Git commit — awaiting explicit approval
+- [x] Requirements, scope, statuses, required/optional fields, risks — `docs/REQUIREMENTS.md`
+- [x] Architecture, matching, duplicates, schema, update rules, data model — `docs/ARCHITECTURE.md`
+- [x] Owner decisions A1–A9 and technical decisions D1–D9 — `docs/DECISIONS.md`
+- [x] Final approval of Phase 0 documents and D1–D9 (2026-11-25)
+
+## Phase 1 (incomplete)
+
+- [x] Local Git repository, branch `main`; initial commit `adceaa1`
+  (`chore: initialize Event Management Agent project`, 13 files)
+- [x] `.venv` with Python 3.13.14 (streamlit 1.67.0, python-dotenv 1.2.4, pytest 9.2.0)
+- [x] `requirements.txt`, `.gitignore`, `.env.example`, `app/config.py`, `app/main.py`
+- [x] Tests: 5 passed (4 config, 1 app startup)
+- [ ] **GitHub repository** — to be created (empty) by the owner on
+  github.com, then connected as remote. Required before Phase 1 can be
+  marked complete.
 
 ## Pending tasks
 
-- Phase 1: GitHub remote, initial commit.
+- Phase 1: create and connect the GitHub repository (push only on explicit
+  approval).
 - Phases 2–12 per the approved roadmap. Not started.
 
 ## Approved technical decisions
 
-Phase 0 decisions D1–D10 (`docs/DECISIONS.md`) remain formally "proposed";
-D10 (Python 3.13) is applied in the environment. Open questions 1–4 are
-still unanswered.
+- A1–A9 (owner decisions) — `docs/DECISIONS.md`
+- D1–D9 (technical decisions, refined) — `docs/DECISIONS.md`
 
-## Known issues
+## Known issues / blockers
 
-- GitHub CLI (`gh`) is not installed; the remote repository must be created
-  manually.
+- GitHub repository does not exist yet; GitHub CLI (`gh`) not installed.
+- Project OpenAI API credentials not available → live AI cannot be verified
+  (blocks live verification in Phase 4, not mocked development).
+- Google service account, Drive folder and Sheet not yet set up (needed by
+  Phase 6).
+- The invited-organization dataset (Phase 2) must include invited contact
+  email, domain and invitation thread ID for the D5 matching rules.
 
 ## Latest successful verification
 
-2026-11-25:
-- `python -m pytest -q` → 5 passed (4 config tests, 1 app startup test)
-- `python -m streamlit run app/main.py --server.headless true` →
-  `/_stcore/health` returned `ok`
-- `git check-ignore` confirms `.env`, `.venv/`, `*.db`, `credentials/` are ignored
+2026-11-25 — Phase 0 documentation commit: only the four `docs/` files
+staged; `git diff --cached --check` clean; no secrets staged. Phase 1 tests:
+5 passed (unchanged since `adceaa1`).
 
 ## Next approved step
 
-None. Waiting for approval of the initial commit and of Phase 1.
+None. Phase 1 remains open until the GitHub repository is created; Phase 2
+requires explicit approval.
