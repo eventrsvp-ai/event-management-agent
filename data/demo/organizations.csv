@@ -1,0 +1,8 @@
+organization_id,organization_name,invited_contact_email,email_domain,invitation_thread_id
+ORG-001,Xəzər Rəqəmsal Həllər MMC,info@xezer-reqemsal.example.test,xezer-reqemsal.example.test,demo-thread-org-001
+ORG-002,Northwind Learning Labs,partnerships@northwind-labs.example.test,northwind-labs.example.test,demo-thread-org-002
+ORG-003,Северный Мост Консалтинг,office@severny-most.example.test,severny-most.example.test,demo-thread-org-003
+ORG-004,Bluefield Analytics Ltd,events@bluefield-analytics.example.test,bluefield-analytics.example.test,demo-thread-org-004
+ORG-005,Abşeron Yaşıl Enerji Assosiasiyası,tedbir@abseron-enerji.example.test,abseron-enerji.example.test,demo-thread-org-005
+ORG-006,Каспийский институт данных,secretary@caspian-data-institute.example.test,caspian-data-institute.example.test,demo-thread-org-006
+ORG-007,Gəncə Təhsil Fondu,elaqe@gence-tehsil.example.test,gence-tehsil.example.test,demo-thread-org-007

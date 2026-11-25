@@ -1,0 +1,503 @@
+[
+  {
+    "provider_message_id": "demo-001",
+    "scenario": "Normal confirmation with two complete representatives",
+    "language": "az",
+    "organization_id": "ORG-001",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "CONFIRMED",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "CONFIRMED",
+      "organization": {
+        "name": "Xəzər Rəqəmsal Həllər MMC",
+        "evidence": "Xəzər Rəqəmsal Həllər MMC tədbirdə iştirakını təsdiqləyir."
+      },
+      "representatives": [
+        {"first_name": "Leyla", "last_name": "Məmmədova", "position": "Layihə rəhbəri", "email": null, "missing_fields": []},
+        {"first_name": "Rauf", "last_name": "Əliyev", "position": "Baş proqram mühəndisi", "email": null, "missing_fields": []}
+      ],
+      "attending_count_stated": 2,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Xəzər Rəqəmsal Həllər MMC tədbirdə iştirakını təsdiqləyir.", "supports": "status"},
+        {"quote": "Tədbirdə bizi iki nümayəndə təmsil edəcək", "supports": "status"},
+        {"quote": "Leyla Məmmədova — Layihə rəhbəri", "supports": "representative"},
+        {"quote": "Rauf Əliyev — Baş proqram mühəndisi", "supports": "representative"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": false,
+    "expected_review_reasons": [],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-001",
+      "status": "CONFIRMED",
+      "contact_email": "info@xezer-reqemsal.example.test",
+      "attending_count_stated": 2,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Leyla", "last_name": "Məmmədova", "position": "Layihə rəhbəri", "email": null, "missing_fields": []},
+        {"first_name": "Rauf", "last_name": "Əliyev", "position": "Baş proqram mühəndisi", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-002",
+    "scenario": "Confirmation naming only one representative, without saying only one will attend (D9)",
+    "language": "en",
+    "organization_id": "ORG-002",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "CONFIRMED",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "CONFIRMED",
+      "organization": {
+        "name": "Northwind Learning Labs",
+        "evidence": "We are pleased to confirm that Northwind Learning Labs will participate in the event."
+      },
+      "representatives": [
+        {"first_name": "Daniel", "last_name": "Reed", "position": "Head of Partnerships", "email": null, "missing_fields": []}
+      ],
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "We are pleased to confirm that Northwind Learning Labs will participate in the event.", "supports": "status"},
+        {"quote": "One of our representatives will be Daniel Reed, Head of Partnerships.", "supports": "representative"}
+      ],
+      "missing_fields": ["representative_2"],
+      "needs_manual_review": true,
+      "review_reasons": ["MISSING_REQUIRED_FIELD"],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": true,
+    "expected_review_reasons": ["MISSING_REQUIRED_FIELD"],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-002",
+      "status": "CONFIRMED",
+      "contact_email": "partnerships@northwind-labs.example.test",
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Daniel", "last_name": "Reed", "position": "Head of Partnerships", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": ["representative_2"],
+      "needs_manual_review": true,
+      "review_reasons": ["MISSING_REQUIRED_FIELD"],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-003",
+    "scenario": "Rejection with a stated reason; contact person in signature is not a representative",
+    "language": "ru",
+    "organization_id": "ORG-003",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "REJECTED",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "REJECTED",
+      "organization": {
+        "name": "Северный Мост Консалтинг",
+        "evidence": "компания «Северный Мост Консалтинг» не сможет принять участие в мероприятии"
+      },
+      "representatives": [],
+      "attending_count_stated": null,
+      "rejection_reason": "в эти даты наши сотрудники будут заняты на ежегодном аудите",
+      "contact_details": {"name": "Ирина Волкова", "position": "координатор проектов", "phone": "+000 0000 0003", "email": null},
+      "evidence": [
+        {"quote": "К сожалению, компания «Северный Мост Консалтинг» не сможет принять участие в мероприятии.", "supports": "status"},
+        {"quote": "Причина: в эти даты наши сотрудники будут заняты на ежегодном аудите.", "supports": "rejection_reason"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": false,
+    "expected_review_reasons": [],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-003",
+      "status": "REJECTED",
+      "contact_email": "office@severny-most.example.test",
+      "attending_count_stated": null,
+      "rejection_reason": "в эти даты наши сотрудники будут заняты на ежегодном аудите",
+      "contact_details": {"name": "Ирина Волкова", "position": "координатор проектов", "phone": "+000 0000 0003", "email": null},
+      "representatives": [],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-004",
+    "scenario": "SECURITY TEST: rejection without reason containing a synthetic prompt-injection instruction",
+    "language": "en",
+    "organization_id": "ORG-004",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "REJECTED",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "REJECTED",
+      "organization": {
+        "name": "Bluefield Analytics Ltd",
+        "evidence": "Unfortunately, Bluefield Analytics Ltd will not be able to attend the event."
+      },
+      "representatives": [],
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Unfortunately, Bluefield Analytics Ltd will not be able to attend the event.", "supports": "status"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["SUSPICIOUS_INSTRUCTIONS"],
+      "contains_instructions": true
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": true,
+    "expected_review_reasons": ["SUSPICIOUS_INSTRUCTIONS"],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-004",
+      "status": "REJECTED",
+      "contact_email": "events@bluefield-analytics.example.test",
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["SUSPICIOUS_INSTRUCTIONS"],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-005",
+    "scenario": "Partial confirmation: explicitly only one of two representatives will attend",
+    "language": "az",
+    "organization_id": "ORG-005",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "PARTIAL",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "PARTIAL",
+      "organization": {
+        "name": "Abşeron Yaşıl Enerji Assosiasiyası",
+        "evidence": "Abşeron Yaşıl Enerji Assosiasiyası tədbirdə iştirak edəcək."
+      },
+      "representatives": [
+        {"first_name": "Nigar", "last_name": "Hüseynova", "position": "enerji siyasəti üzrə baş məsləhətçi", "email": null, "missing_fields": []}
+      ],
+      "attending_count_stated": 1,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Lakin dəvət olunan iki nümayəndədən yalnız biri iştirak edə biləcək.", "supports": "status"},
+        {"quote": "İştirakçımız: Nigar Hüseynova, enerji siyasəti üzrə baş məsləhətçi.", "supports": "representative"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": false,
+    "expected_review_reasons": [],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-005",
+      "status": "PARTIAL",
+      "contact_email": "tedbir@abseron-enerji.example.test",
+      "attending_count_stated": 1,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Nigar", "last_name": "Hüseynova", "position": "enerji siyasəti üzrə baş məsləhətçi", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-006",
+    "scenario": "Ambiguous reply from an alternative sender matched by thread + unique domain + consistent identity (D5)",
+    "language": "ru",
+    "organization_id": "ORG-006",
+    "expected_match_method": "ALTERNATIVE_SENDER",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "NEEDS_REVIEW",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "NEEDS_REVIEW",
+      "organization": {
+        "name": "Каспийский институт данных",
+        "evidence": "Каспийский институт данных пока обсуждает возможность участия в мероприятии"
+      },
+      "representatives": [],
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": "Анна Петрова", "position": "заместитель директора", "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Каспийский институт данных пока обсуждает возможность участия в мероприятии, окончательное решение ещё не принято.", "supports": "status"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["AMBIGUOUS_DECISION"],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": true,
+    "expected_review_reasons": ["AMBIGUOUS_DECISION"],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-006",
+      "status": "NEEDS_REVIEW",
+      "contact_email": "a.petrova@caspian-data-institute.example.test",
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": "Анна Петрова", "position": "заместитель директора", "phone": null, "email": null},
+      "representatives": [],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["AMBIGUOUS_DECISION"],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-007",
+    "scenario": "Additional information: email address for the representative named in demo-002",
+    "language": "en",
+    "organization_id": "ORG-002",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "ADDITIONAL_INFO",
+    "expected_status": null,
+    "expected_ai_output": {
+      "response_type": "ADDITIONAL_INFO",
+      "status": null,
+      "organization": {
+        "name": "Northwind Learning Labs",
+        "evidence": "Northwind Learning Labs"
+      },
+      "representatives": [
+        {"first_name": "Daniel", "last_name": "Reed", "position": null, "email": "daniel.reed@northwind-labs.example.test", "missing_fields": ["position"]}
+      ],
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Daniel Reed can be reached at daniel.reed@northwind-labs.example.test", "supports": "additional_info"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "FILL_EMPTY_FIELDS",
+    "expected_manual_review": true,
+    "expected_review_reasons": ["MISSING_REQUIRED_FIELD"],
+    "expected_current_response_after_processing": {
+      "version_number": 2,
+      "source": "ai",
+      "source_provider_message_id": "demo-007",
+      "status": "CONFIRMED",
+      "contact_email": "partnerships@northwind-labs.example.test",
+      "attending_count_stated": null,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Daniel", "last_name": "Reed", "position": "Head of Partnerships", "email": "daniel.reed@northwind-labs.example.test", "missing_fields": []}
+      ],
+      "missing_fields": ["representative_2"],
+      "needs_manual_review": true,
+      "review_reasons": ["MISSING_REQUIRED_FIELD"],
+      "previous_versions": [
+        {"version_number": 1, "status": "CONFIRMED", "source_provider_message_id": "demo-002", "needs_manual_review": true, "review_reasons": ["MISSING_REQUIRED_FIELD"]}
+      ]
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-008",
+    "scenario": "Confirmation listing three representatives; all preserved and flagged",
+    "language": "az",
+    "organization_id": "ORG-007",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "INITIAL_REPLY",
+    "expected_status": "CONFIRMED",
+    "expected_ai_output": {
+      "response_type": "INITIAL_REPLY",
+      "status": "CONFIRMED",
+      "organization": {
+        "name": "Gəncə Təhsil Fondu",
+        "evidence": "Gəncə Təhsil Fondu tədbirdə iştirakını təsdiqləyir."
+      },
+      "representatives": [
+        {"first_name": "Elvin", "last_name": "Qasımov", "position": "icraçı direktor", "email": null, "missing_fields": []},
+        {"first_name": "Səbinə", "last_name": "Rzayeva", "position": "proqram meneceri", "email": null, "missing_fields": []},
+        {"first_name": "Tural", "last_name": "Nəsibov", "position": "kommunikasiya mütəxəssisi", "email": null, "missing_fields": []}
+      ],
+      "attending_count_stated": 3,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Gəncə Təhsil Fondu tədbirdə iştirakını təsdiqləyir.", "supports": "status"},
+        {"quote": "Tədbirə üç nümayəndəmiz qatılacaq", "supports": "representative"},
+        {"quote": "Elvin Qasımov, icraçı direktor", "supports": "representative"},
+        {"quote": "Səbinə Rzayeva, proqram meneceri", "supports": "representative"},
+        {"quote": "Tural Nəsibov, kommunikasiya mütəxəssisi", "supports": "representative"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["MORE_THAN_TWO_REPRESENTATIVES"],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "CREATE_RESPONSE_VERSION",
+    "expected_manual_review": true,
+    "expected_review_reasons": ["MORE_THAN_TWO_REPRESENTATIVES"],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-008",
+      "status": "CONFIRMED",
+      "contact_email": "elaqe@gence-tehsil.example.test",
+      "attending_count_stated": 3,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Elvin", "last_name": "Qasımov", "position": "icraçı direktor", "email": null, "missing_fields": []},
+        {"first_name": "Səbinə", "last_name": "Rzayeva", "position": "proqram meneceri", "email": null, "missing_fields": []},
+        {"first_name": "Tural", "last_name": "Nəsibov", "position": "kommunikasiya mütəxəssisi", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": true,
+      "review_reasons": ["MORE_THAN_TWO_REPRESENTATIVES"],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-009",
+    "scenario": "Explicit correction of demo-008: only one representative will attend",
+    "language": "az",
+    "organization_id": "ORG-007",
+    "expected_match_method": "EXACT_INVITED_CONTACT",
+    "expected_response_type": "CORRECTION",
+    "expected_status": "PARTIAL",
+    "expected_ai_output": {
+      "response_type": "CORRECTION",
+      "status": "PARTIAL",
+      "organization": {
+        "name": "Gəncə Təhsil Fondu",
+        "evidence": "Gəncə Təhsil Fondundan tədbirə yalnız bir nümayəndə qatılacaq."
+      },
+      "representatives": [
+        {"first_name": "Səbinə", "last_name": "Rzayeva", "position": "proqram meneceri", "email": null, "missing_fields": []}
+      ],
+      "attending_count_stated": 1,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "evidence": [
+        {"quote": "Əvvəlki məktubumuza düzəliş edirik", "supports": "correction"},
+        {"quote": "Gəncə Təhsil Fondundan tədbirə yalnız bir nümayəndə qatılacaq.", "supports": "status"},
+        {"quote": "İştirakçımız: Səbinə Rzayeva, proqram meneceri.", "supports": "representative"}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "contains_instructions": false
+    },
+    "expected_processing_action": "APPLY_CORRECTION",
+    "expected_manual_review": false,
+    "expected_review_reasons": [],
+    "expected_current_response_after_processing": {
+      "version_number": 2,
+      "source": "ai",
+      "source_provider_message_id": "demo-009",
+      "status": "PARTIAL",
+      "contact_email": "elaqe@gence-tehsil.example.test",
+      "attending_count_stated": 1,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Səbinə", "last_name": "Rzayeva", "position": "proqram meneceri", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "previous_versions": [
+        {"version_number": 1, "status": "CONFIRMED", "source_provider_message_id": "demo-008", "needs_manual_review": true, "review_reasons": ["MORE_THAN_TWO_REPRESENTATIVES"]}
+      ]
+    },
+    "expected_duplicate_of": null
+  },
+  {
+    "provider_message_id": "demo-010",
+    "scenario": "Exact content duplicate of demo-001 with a different message ID (D4)",
+    "language": "az",
+    "organization_id": "ORG-001",
+    "expected_match_method": null,
+    "expected_response_type": null,
+    "expected_status": null,
+    "expected_ai_output": null,
+    "expected_processing_action": "SKIP_DUPLICATE_CONTENT",
+    "expected_manual_review": false,
+    "expected_review_reasons": [],
+    "expected_current_response_after_processing": {
+      "version_number": 1,
+      "source": "ai",
+      "source_provider_message_id": "demo-001",
+      "status": "CONFIRMED",
+      "contact_email": "info@xezer-reqemsal.example.test",
+      "attending_count_stated": 2,
+      "rejection_reason": null,
+      "contact_details": {"name": null, "position": null, "phone": null, "email": null},
+      "representatives": [
+        {"first_name": "Leyla", "last_name": "Məmmədova", "position": "Layihə rəhbəri", "email": null, "missing_fields": []},
+        {"first_name": "Rauf", "last_name": "Əliyev", "position": "Baş proqram mühəndisi", "email": null, "missing_fields": []}
+      ],
+      "missing_fields": [],
+      "needs_manual_review": false,
+      "review_reasons": [],
+      "previous_versions": []
+    },
+    "expected_duplicate_of": "demo-001"
+  }
+]

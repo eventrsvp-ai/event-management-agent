@@ -4,9 +4,10 @@ Last updated: 2026-11-25
 
 ## Current phase
 
-None in progress. **Phase 0 and Phase 1 are COMPLETE and approved.**
-Phase 2 (Demo Dataset) is **NOT STARTED** and awaits explicit project owner
-approval.
+**Phase 2 — Demo Dataset**: approved by the project owner; deliverables
+verified and committed in `feat: add Event Management Agent demo dataset`.
+COMPLETE status is recorded only after the push is verified. Phase 0 and
+Phase 1 are COMPLETE and approved.
 
 ## Completed phases
 
@@ -46,9 +47,41 @@ approval.
 - [x] Local `main` and remote `origin/main` synchronized at the verified
   commit `98c9d10` (0 ahead / 0 behind)
 
+## Phase 2 (approved; completion pending push verification)
+
+Files created:
+
+- `data/demo/organizations.csv` — 7 synthetic invited organizations
+  (unique IDs, contacts, domains, invitation thread IDs; `.example.test` only)
+- `data/demo/emails.json` — 10 synthetic emails, chronological, timezone-aware
+- `data/demo/expected_results.json` — 10 expected-result records; every
+  non-duplicate record has a full 12-key AI output per ARCHITECTURE §5.1
+- `data/demo/README.md` — dataset documentation (Azerbaijani)
+- `tests/test_demo_dataset.py` — 37 fixture integrity tests (standard library + pytest),
+  including the correction review-history test (demo-008 → demo-009)
+
+Scenario coverage: confirmation (001); confirmation with one named
+representative, not `PARTIAL` (002); rejection with reason (003); rejection
+without reason + prompt-injection security test (004); partial (005);
+ambiguous reply from alternative sender (006); additional information (007);
+three representatives (008); explicit correction to `PARTIAL` (009); exact
+content duplicate (010). Languages: Azerbaijani (5), English (3), Russian (2).
+
+Review flag after corrections (owner clarification): the flag describes the
+current version; a valid explicit `CORRECTION` may clear it only when it
+fully resolves the issue. demo-009 → version 2 `PARTIAL`, flag `false`;
+version 1 and its `MORE_THAN_TWO_REPRESENTATIVES` reason stay in history.
+
+- [x] Dataset files created and validated
+- [x] Full test suite: 42 passed (5 Phase 1 + 37 dataset)
+- [x] Streamlit app still starts (health check `ok`)
+- [x] Owner approval (2026-11-25)
+- [ ] Push verified and Phase 2 marked COMPLETE
+
 ## Pending tasks
 
-- Phases 2–12 per the approved roadmap. Not started.
+- Phase 2: verify push, then mark COMPLETE.
+- Phases 3–12 per the approved roadmap. Not started.
 
 ## Approved technical decisions
 
@@ -61,11 +94,17 @@ approval.
   (blocks live verification in Phase 4, not mocked development).
 - Google service account, Drive folder and Sheet not yet set up (needed by
   Phase 6).
-- The invited-organization dataset (Phase 2) must include invited contact
-  email, domain and invitation thread ID for the D5 matching rules.
+- Demo dataset expected results are ground truth for later phases; they are
+  not evidence that any analyzer or processing logic works (not yet built).
 - GitHub CLI (`gh`) is not installed (not required so far).
 
 ## Latest successful verification
+
+2026-11-25 — Phase 2 dataset checks: JSON/CSV parse; IDs, references,
+timestamps, ordering, schema keys, evidence quotes, D4 fingerprint, D5
+alternative-sender conditions, correction review history verified by tests;
+full suite 42 passed;
+Streamlit health `ok`; no secrets in new files; no application files changed.
 
 2026-11-25 — Phase 1 acceptance checks: Python 3.13.14; dependencies
 installed (`pip check` clean); 5/5 tests passed; Streamlit started headless
@@ -76,5 +115,5 @@ request returns 404); local `main` and `origin/main` synchronized at
 
 ## Next approved step
 
-None. Phase 2 — Demo Dataset is NOT STARTED and requires explicit project
-owner approval.
+None. Waiting for owner review of Phase 2. Phase 3 — Database and Data
+Models is NOT STARTED and requires explicit approval.
