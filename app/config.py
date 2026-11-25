@@ -1,0 +1,38 @@
+"""Application settings loaded from environment variables / the .env file.
+
+Secrets (the OpenAI API key) are kept out of repr() so they never appear in
+logs or error messages by accident.
+"""
+
+import os
+from dataclasses import dataclass, field
+
+from dotenv import load_dotenv
+
+
+@dataclass(frozen=True)
+class Settings:
+    openai_api_key: str = field(default="", repr=False)
+    openai_model: str = ""
+    database_path: str = "data/event_agent.db"
+    google_service_account_file: str = "credentials/service-account.json"
+    google_sheet_id: str = ""
+
+
+def load_settings(env_file: str | None = ".env") -> Settings:
+    """Read settings from the environment, after loading the .env file if present.
+
+    Values already set in the environment take precedence over the .env file.
+    """
+    if env_file:
+        load_dotenv(env_file, override=False)
+
+    defaults = Settings()
+    return Settings(
+        openai_api_key=os.getenv("OPENAI_API_KEY", defaults.openai_api_key),
+        openai_model=os.getenv("OPENAI_MODEL", defaults.openai_model),
+        database_path=os.getenv("DATABASE_PATH") or defaults.database_path,
+        google_service_account_file=os.getenv("GOOGLE_SERVICE_ACCOUNT_FILE")
+        or defaults.google_service_account_file,
+        google_sheet_id=os.getenv("GOOGLE_SHEET_ID", defaults.google_sheet_id),
+    )

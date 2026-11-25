@@ -1,0 +1,7 @@
+# Runtime — Phase 1 only. OpenAI (Phase 4) and Google APIs (Phase 6)
+# are added in their own phases.
+streamlit==1.67.0
+python-dotenv==1.2.4
+
+# Development / testing
+pytest==9.2.0
