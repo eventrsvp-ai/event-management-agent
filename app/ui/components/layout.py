@@ -1,0 +1,49 @@
+"""Shared layout helpers — the small design system of the UI.
+
+Colours, fonts and spacing come from ``.streamlit/config.toml``; components here
+only use native Streamlit elements so layouts wrap on narrow (mobile) screens.
+"""
+
+from __future__ import annotations
+
+import streamlit as st
+
+APP_NAME = "Tədbir İdarəetmə Agenti"
+
+# Status labels used everywhere in the UI (text, badge colour)
+STATUS_READY = ("Hazırdır", "green")
+STATUS_WAITING = ("Qəbulu gözləyir", "orange")
+STATUS_NOT_READY = ("Hələ hazır deyil", "gray")
+
+PAGE_HOME = "ui/pages/home.py"
+PAGE_ORGANIZATIONS = "ui/pages/organizations.py"
+PAGE_DEMO_EMAILS = "ui/pages/demo_emails.py"
+PAGE_ABOUT = "ui/pages/about.py"
+
+
+def page_header(title: str, subtitle: str | None = None) -> None:
+    st.header(title, divider="blue")
+    if subtitle:
+        st.caption(subtitle)
+
+
+def status_badge(status: tuple[str, str]) -> None:
+    label, color = status
+    st.badge(label, color=color)
+
+
+def info_card(title: str, text: str, status: tuple[str, str] | None = None) -> None:
+    with st.container(border=True):
+        st.markdown(f"**{title}**")
+        st.write(text)
+        if status is not None:
+            status_badge(status)
+
+
+def show_api_error(message: str) -> None:
+    st.error(message, icon=":material/cloud_off:")
+
+
+def synthetic_data_note() -> None:
+    st.info("Bütün demo məlumatlar **sintetikdir**. Heç bir məktub hələ avtomatik emal "
+            "edilmir və nəticələr bazaya yazılmır (Phase 5).", icon=":material/info:")

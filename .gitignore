@@ -5,6 +5,7 @@
 credentials/
 *service-account*.json
 token.json
+.streamlit/secrets.toml
 
 # Local data
 *.db

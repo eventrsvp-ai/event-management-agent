@@ -1,15 +1,33 @@
-"""Minimal Streamlit entry point (Phase 1).
+"""Streamlit entry point with multipage navigation (D12).
 
-Run from the project root:
+Run from the project root (the FastAPI service should run in another terminal):
     .venv\\Scripts\\python.exe -m streamlit run app/main.py
 
-Only confirms that the application starts. Dashboard features come in Phase 7.
+Pages call the API through app/ui/api_client.py; they never access the
+database or the analyzer directly.
 """
 
-import streamlit as st
+import sys
+from pathlib import Path
 
-st.set_page_config(page_title="Tədbir İdarəetmə Agenti")
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:  # `streamlit run` puts only app/ on sys.path
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-st.title("Tədbir İdarəetmə Agenti")
-st.write("Tətbiq uğurla işə salındı.")
-st.caption("Funksiyalar növbəti mərhələlərdə əlavə olunacaq.")
+import streamlit as st  # noqa: E402
+
+from app.ui.components.layout import (APP_NAME, PAGE_ABOUT, PAGE_DEMO_EMAILS,  # noqa: E402
+                                      PAGE_HOME, PAGE_ORGANIZATIONS)
+
+st.set_page_config(page_title=APP_NAME, page_icon=":material/mail:", layout="wide")
+
+navigation = st.navigation(
+    [
+        st.Page(PAGE_HOME, title="Ana səhifə", icon=":material/home:", default=True),
+        st.Page(PAGE_ORGANIZATIONS, title="Təşkilatlar", icon=":material/apartment:"),
+        st.Page(PAGE_DEMO_EMAILS, title="Demo e-poçtlar", icon=":material/mail:"),
+        st.Page(PAGE_ABOUT, title="Sistem haqqında", icon=":material/info:"),
+    ],
+    position="top",
+)
+navigation.run()

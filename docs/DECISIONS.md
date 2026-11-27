@@ -1,6 +1,7 @@
 # Technical Decisions — Event Management Agent
 
-Phase 0 document. Last updated: 2026-11-25.
+Phase 0 document. Last updated: 2026-11-27 (D11–D13 added; Phase 4 awaiting
+final owner acceptance).
 
 ## Approved by the project owner
 
@@ -71,6 +72,59 @@ Allowed values:
   `ORGANIZATION_NOT_MATCHED`, `INVITATION_NOT_ESTABLISHED`; other steps →
   `OK`, `DUPLICATE_MESSAGE_ID`, `DUPLICATE_CONTENT`, `VERSION_CREATED`,
   `NO_CHANGE`, `SUPERSEDED`, `FAILED` or one of the 16 review-reason codes.
+
+## D11 — AI Email Analyzer (Phase 4, approved for implementation 2026-11-27)
+
+| Topic | Decision |
+|-------|----------|
+| API | OpenAI Python SDK `openai==3.60.0` (Python ≥ 3.10; Python 3.13 verified), Responses API `client.responses.create`. No agent frameworks, no extra validation libraries. |
+| Model | Only from `OPENAI_MODEL`; no hardcoded or default model; no temperature. Missing key or model → `CONFIGURATION_MISSING`, no API call. |
+| Schema | Strict JSON Schema Structured Outputs with the unchanged §5.1 schema (Python copy tested against ARCHITECTURE.md). The analyzer validates structure only: exact keys, types, enums; empty/whitespace strings → null. |
+| Context | Optional `CurrentResponseContext`: already-recorded representatives of one organization (name, position, email). Supplied by the caller (Phase 5); never other organizations, email history, credentials or instructions. Used only to recognize a person; output values and evidence must come from the current email. Serialized size ≤ 5,000 characters, never truncated. |
+| §5.2 | Clarified: for `ADDITIONAL_INFO`, `representatives` may include a person named in the email who matches a context representative and about whom the email gives new information; all values from the email. |
+| Prompt | English system prompt (D8) with untrusted-data rules, context rules, positional `representative_1` / `representative_2` slots, no `MISSING_REQUIRED_FIELD` for `ADDITIONAL_INFO`. In data, the `<` starting any reserved-tag variant (attributes, case, whitespace/newlines, `\/`, missing `>`) becomes `&lt;`; other text unchanged. Context values are neutralized before JSON serialization; the context limit applies to the text sent. |
+| Parsing | Only `status == "completed"` is parsed; `incomplete` → `INCOMPLETE`; any other or missing status → `API_ERROR` with no output. Duplicate JSON keys → `INVALID_OUTPUT`. Empty strings → null only for free-text fields; empty enum values stay invalid. |
+| Verification | Mock tests do not verify real schema acceptance (nullable `status` enum) or model accuracy. §5.1 stays unchanged; no switch to `anyOf` without a demonstrated API rejection. Live integration is claimed only after a recorded successful real request. |
+| Limits | Subject + body ≤ 20,000 characters; `max_output_tokens` 16,000; timeout 60 s. |
+| Retries | SDK only (`max_retries=2`); no application retry loop. `INCOMPLETE`, `REFUSED`, `INVALID_OUTPUT` are never retried and never return partial output. |
+| Errors | 13 stable codes with Azerbaijani user messages; English technical detail redacted (`app.db.redact_text`), ≤ 2,000 characters; API keys never exposed. |
+| Privacy | `store=False` disables Responses API application-state storage; it does not guarantee non-retention. Standard abuse-monitoring logs may retain prompts and responses up to 30 days. API data is not used for training by default. Zero Data Retention / Modified Abuse Monitoring require separate approval and configuration and are not enabled or assumed. Data sent is minimized (subject, body, minimal one-organization context). |
+| Tests | Standard suite uses a fake client (request construction and response handling, not model accuracy). Live smoke test runs only with `RUN_LIVE_OPENAI_TESTS=1` plus configured key and model; otherwise skipped and never reported as verified. |
+| Boundary | Phase 5 owns orchestration, organization matching (including choosing the context's organization), duplicate detection, §5.4 business validation, merging and all database writes. |
+
+## D12 — HTTP API and frontend foundation (Sprint 1, 2026-11-27)
+
+Implemented on the owner's instruction for the Sprint 1 specification; part of
+the foundation handed to the team and awaiting owner review. Business rules,
+the §5.1 schema and the database schema are unchanged.
+
+| Topic | Decision |
+|-------|----------|
+| API framework | FastAPI `0.165.0` served by Uvicorn `0.54.0`; HTTPX `0.29.0` as the direct HTTP client (Streamlit → API and FastAPI `TestClient`). All Python 3.13-compatible; added without upgrading any installed package. No other framework; one monorepo. |
+| Structure | `app/api/` (`main.py`, `dependencies.py`, `routes/`, `schemas/`); application `app.api.main:app`. |
+| Versioning | All endpoints under `/api/v1`. |
+| Documentation | Swagger UI `/docs`, ReDoc `/redoc`, OpenAPI `/openapi.json`; Azerbaijani summaries and descriptions; Pydantic request/response models with examples. |
+| Endpoints | `GET /health`, `GET /organizations`, `GET /organizations/{id}`, `GET /demo/emails`, `GET /demo/emails/{id}`, `POST /analyze` (see `docs/API.md`). |
+| Boundaries | Organizations come from SQLite via `app.db` helpers. Demo emails come from `data/demo/emails.json`, source fields only; `expected_results.json` is never exposed; nothing is ingested. `/analyze` wraps `analyze_email` only: no matching, duplicates, database writes, state changes, versions or merges (Phase 5). |
+| Errors | `{"detail": {"code", "message"}}` with Azerbaijani messages; analyzer errors map to HTTP 400/422/429/502/503/504 with the `AnalyzeResponse` body; technical `error_detail` is not returned. |
+| Bootstrap | `python -m app.bootstrap`: `init_db` + `import_organizations` (idempotent); never ingests emails or creates responses. API endpoints never create a database. |
+| Frontend | Streamlit stays the frontend: `st.navigation` with four pages (top navigation, collapses on mobile), `app/ui/api_client.py` (HTTPX, non-secret `API_BASE_URL`), native components, theme in `.streamlit/config.toml`. UI pages never import `app.db` or `app.analyzer`; the OpenAI key never reaches the UI. |
+| Authentication | **None** in the local MVP — no Login/Sign Up (no approved requirement). Must be designed and approved before any exposure beyond local development. |
+| Local security | API and Streamlit bind to `127.0.0.1`; no CORS middleware (the UI calls the API server-side); Streamlit usage statistics off; developer toolbar minimal; no logging of secrets or email bodies by the application. |
+| Tests | All offline: API via `TestClient` with temporary databases and a fake analyzer client; UI via Streamlit `AppTest` routed in-process to the real API. |
+
+## D13 — Preliminary candidate selection vs final matching (2026-11-27)
+
+Architectural clarification of D5 / D11 for Phase 5 (documented only; no
+code yet). Details: ARCHITECTURE §2a.
+
+| Step | Rule |
+|------|------|
+| Before analysis | A **candidate** organization may come only from the exact invited contact or from the alternative-sender conditions that do not need the AI output (invitation thread + uniquely mapped domain). Domain alone is never enough. |
+| Context | Only the candidate's current-response context may be sent to the analyzer. |
+| After analysis | Final identity (consistent `organization.name`) and invitation association are validated, with §5.4. |
+| Persistence | No final match is stored before validation; `assign_email_match` only after success. |
+| Failure | Unmatched, inconsistent or ambiguous → manual review; current response unchanged. |
 
 ## Superseded
 

@@ -1,7 +1,12 @@
-# Runtime — Phase 1 only. OpenAI (Phase 4) and Google APIs (Phase 6)
-# are added in their own phases.
+# Runtime. Google APIs (Phase 6) are added in their own phase.
 streamlit==1.67.0
 python-dotenv==1.2.4
+openai==3.60.0
+
+# HTTP API (D12): FastAPI served by Uvicorn; HTTPX for Streamlit -> API calls
+fastapi==0.165.0
+uvicorn==0.54.0
+httpx==0.29.0
 
 # Development / testing
 pytest==9.2.0

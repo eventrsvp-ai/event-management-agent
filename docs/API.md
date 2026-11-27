@@ -1,0 +1,210 @@
+# API sənədi — Tədbir İdarəetmə Agenti
+
+Lokal HTTP API (FastAPI). Qərar: [DECISIONS.md](DECISIONS.md) D12.
+Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
+
+| | |
+|---|---|
+| Əsas ünvan | `http://127.0.0.1:8000` (yalnız lokal) |
+| Versiya prefiksi | `/api/v1` |
+| Swagger UI | <http://127.0.0.1:8000/docs> |
+| ReDoc | <http://127.0.0.1:8000/redoc> |
+| OpenAPI JSON | <http://127.0.0.1:8000/openapi.json> |
+| Autentifikasiya | **Yoxdur** — yalnız lokal inkişaf üçün (NFR-08) |
+
+İşə salma (layihənin kök qovluğundan):
+
+```powershell
+.venv\Scripts\python.exe -m app.bootstrap
+```
+```powershell
+.venv\Scripts\python.exe -m uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+```
+
+## Vacib qeydlər
+
+> ⚠️ **İstehsala (production) hazır deyil.** Yalnız lokal inkişaf üçün.
+
+- Server yalnız **`127.0.0.1`** (localhost) ünvanına bağlanır; Streamlit də eyni qaydada.
+- **Autentifikasiya yoxdur** (Login / Sign Up həyata keçirilməyib). Lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
+- **Təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite-a idxal olunur; təşkilat endpoint-ləri bazadan oxuyur.
+- **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır; endpoint-lər onları yalnız göstərir — **avtomatik emal edilmir**, bazaya yazılmır.
+- **`data/demo/expected_results.json` yalnız testlər üçündür** və heç bir endpoint tərəfindən qaytarılmır.
+- **`POST /api/v1/analyze`** göndərilən bir məktubu analiz edir və **nəticəni saxlamır**.
+- **Real OpenAI inteqrasiyası yoxlanılmayıb** (layihənin açarı yoxdur).
+- **Swagger UI (`/docs`) və ReDoc (`/redoc`)** fayllarını CDN-dən yükləyir — **internet tələb olunur**; `/openapi.json` internetsiz də işləyir.
+
+## Ümumi qaydalar
+
+- Bütün cavablar JSON-dur (UTF-8).
+- Xəta formatı (404, 503): `{"detail": {"code": "...", "message": "..."}}` — `message` azərbaycan dilindədir.
+- Sorğu formatı səhvdirsə: FastAPI-nin standart `422` cavabı (`{"detail": [ ... ]}`, texniki, ingiliscə).
+- API heç vaxt biznes yeniləmələrini gizli tətbiq etmir; heç bir endpoint məktubu emal etmir.
+- `data/demo/expected_results.json` (test üçün gözlənilən nəticələr) API-dən **heç vaxt** qaytarılmır.
+
+## Endpoint-lər
+
+| Metod | Yol | Təyinat |
+|-------|-----|---------|
+| GET | `/api/v1/health` | API-nin vəziyyəti |
+| GET | `/api/v1/organizations` | Təşkilatların siyahısı (SQLite) |
+| GET | `/api/v1/organizations/{organization_id}` | Bir təşkilat |
+| GET | `/api/v1/demo/emails` | 10 sintetik demo məktub |
+| GET | `/api/v1/demo/emails/{provider_message_id}` | Bir demo məktub |
+| POST | `/api/v1/analyze` | Bir məktubun AI analizi (yalnız təklif) |
+
+Əlavə: `GET /` — sənəd linkləri olan kiçik JSON (`service`, `docs`, `redoc`, `openapi`, `health`).
+
+---
+
+### GET `/api/v1/health`
+
+API-nin işlədiyini, bazanın hazır olub-olmadığını və OpenAI-nin konfiqurasiya
+edildiyini qaytarır. Açar dəyərləri göstərilmir. Baza faylı yoxdursa, yaradılmır.
+
+**200:**
+```json
+{
+  "status": "ok",
+  "service": "Tədbir İdarəetmə Agenti API",
+  "version": "0.1.0",
+  "database": {"available": true, "organizations": 7},
+  "openai_configured": false
+}
+```
+
+Baza hazırlanmayıbsa: `"database": {"available": false, "organizations": null}` (status yenə 200).
+
+### GET `/api/v1/organizations`
+
+SQLite bazasındakı dəvət olunmuş təşkilatlar (`app.db.list_organizations`).
+
+**200:**
+```json
+{
+  "total": 7,
+  "items": [
+    {
+      "organization_id": "ORG-001",
+      "organization_name": "Xəzər Rəqəmsal Həllər MMC",
+      "invited_contact_email": "info@xezer-reqemsal.example.test",
+      "email_domain": "xezer-reqemsal.example.test",
+      "invitation_thread_id": "demo-thread-org-001"
+    }
+  ]
+}
+```
+
+**503** — baza hazırlanmayıb:
+```json
+{"detail": {"code": "DATABASE_NOT_INITIALIZED",
+            "message": "Verilənlər bazası hazırlanmayıb. Əvvəlcə bu əmri işə salın: python -m app.bootstrap"}}
+```
+
+### GET `/api/v1/organizations/{organization_id}`
+
+**200** — `Organization` obyekti (yuxarıdakı kimi).
+**404:**
+```json
+{"detail": {"code": "ORGANIZATION_NOT_FOUND", "message": "Təşkilat tapılmadı."}}
+```
+**503** — baza hazırlanmayıb.
+
+### GET `/api/v1/demo/emails`
+
+`data/demo/emails.json`-dakı 10 sintetik mənbə məktub. Yalnız mənbə sahələri
+qaytarılır; məktublar emal edilmir və bazaya yazılmır.
+
+**200:**
+```json
+{
+  "total": 10,
+  "synthetic": true,
+  "processed": false,
+  "items": [
+    {
+      "source": "demo",
+      "provider_message_id": "demo-001",
+      "rfc_message_id": "<demo-001.reply@mail.xezer-reqemsal.example.test>",
+      "thread_id": "demo-thread-org-001",
+      "sender_email": "info@xezer-reqemsal.example.test",
+      "subject": "Re: Tədbirə dəvət — iştirak təsdiqi",
+      "received_at": "2026-11-02T09:15:00+04:00",
+      "body": "Hörmətli təşkilatçılar, ..."
+    }
+  ]
+}
+```
+
+### GET `/api/v1/demo/emails/{provider_message_id}`
+
+**200** — `DemoEmail` obyekti. **404:**
+```json
+{"detail": {"code": "DEMO_EMAIL_NOT_FOUND", "message": "Demo məktub tapılmadı."}}
+```
+
+### POST `/api/v1/analyze`
+
+Göndərilən məktubu mövcud AI Email Analyzer (`app.analyzer.analyze_email`)
+ilə analiz edir və **yalnız təklif** qaytarır. Təşkilat uyğunlaşdırılmır,
+dublikat yoxlanılmır, bazaya heç nə yazılmır, emal statusu dəyişmir, versiya
+yaradılmır, düzəliş / əlavə məlumat qaydaları tətbiq edilmir (Phase 5).
+
+**Sorğu (`AnalyzeRequest`):**
+
+| Sahə | Tip | Məcburi | Qeyd |
+|------|-----|---------|------|
+| `subject` | string \| null | yox | ≤ 2 000 simvol |
+| `body` | string | bəli | ≤ 100 000 simvol (analizator 20 000-dən çoxunu `INPUT_TOO_LONG` ilə rədd edir) |
+| `current_response_context` | object \| null | yox | `{"representatives": [{"first_name", "last_name", "position", "email"}]}` — yalnız BİR təşkilat |
+
+Əlavə sahələr qəbul edilmir (`422`).
+
+```json
+{
+  "subject": "Re: Invitation to the event",
+  "body": "Dear organizers,\n\nWe are pleased to confirm that Northwind Learning Labs will participate in the event.\n\nOne of our representatives will be Daniel Reed, Head of Partnerships.",
+  "current_response_context": null
+}
+```
+
+**Cavab (`AnalyzeResponse`)** — uğurda `200`:
+```json
+{"ok": true, "output": { "...": "ARCHITECTURE §5.1 sxeminə uyğun 12 açar" },
+ "error": null, "model": "<OPENAI_MODEL>", "request_id": "req_..."}
+```
+
+Xətada eyni struktur, `ok: false`, `output: null`:
+```json
+{"ok": false, "output": null,
+ "error": {"code": "CONFIGURATION_MISSING",
+           "message": "OpenAI API açarı və ya model konfiqurasiya edilməyib."},
+ "model": null, "request_id": null}
+```
+
+| Analizator kodu | HTTP |
+|-----------------|------|
+| `CONFIGURATION_MISSING` | 503 |
+| `EMPTY_INPUT`, `INPUT_TOO_LONG`, `CONTEXT_TOO_LARGE` | 400 |
+| `REFUSED` | 422 |
+| `RATE_LIMITED` | 429 |
+| `AUTHENTICATION_FAILED`, `CONNECTION_ERROR`, `BAD_REQUEST`, `API_ERROR`, `INCOMPLETE`, `INVALID_OUTPUT` | 502 |
+| `TIMEOUT` | 504 |
+
+Qeydlər:
+
+- Giriş konfiqurasiyadan **əvvəl** yoxlanılır: boş mətn, çox uzun mətn və ya çox böyük kontekst OpenAI açarı olsa da, olmasa da `400` (`EMPTY_INPUT` / `INPUT_TOO_LONG` / `CONTEXT_TOO_LARGE`) qaytarır və OpenAI-yə sorğu göndərilmir. Düzgün giriş üçün açar yoxdursa — `503 CONFIGURATION_MISSING`.
+- Analizatorun texniki `error_detail` sahəsi API cavabında qaytarılmır.
+- OpenAI açarı olmadan bu endpoint real analiz etmir. Real API ilə uyğunluq və modelin dəqiqliyi hələ yoxlanılmayıb (PROJECT_STATUS, M2).
+
+## Nümunə sorğular (PowerShell)
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
+```
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/organizations
+```
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/demo/emails/demo-001
+```

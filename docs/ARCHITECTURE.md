@@ -1,6 +1,9 @@
 # Architecture — Event Management Agent
 
-Phase 0 document. Status: **refined, awaiting final approval**.
+Phase 0 document, approved 2026-11-25; updated with the approved Phase 3
+(D10) and Phase 4 (D11) decisions and the Sprint 1 API/frontend foundation
+(D12). Implementation status:
+[PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 Scope: **one event**, many invited organizations, two expected
 representatives per organization.
@@ -34,6 +37,34 @@ email files (Phase 9: Gmail, read-only)
 The AI returns a **proposal**. Only backend code, after validation and the
 rules below, writes to the database.
 
+## 1a. Layers and their status (D12)
+
+| # | Concern | Responsibility | Module | Status |
+|---|---------|----------------|--------|--------|
+| 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented (Phase 4, awaiting acceptance; not live-verified) |
+| 2 | Backend API | HTTP access for the UI and clients; never silently applies business updates | `app/api/` | Implemented (Sprint 1 foundation) |
+| 3 | Email processing workflow | Ingestion, duplicates, §5.4 validation, matching, update rules | `app/agent.py` (planned) | **Not implemented** (Phase 5) |
+| 4 | Database persistence | Schema, append-only history, data-access helpers | `app/db.py` | Implemented (Phase 3) |
+| 5 | Google Drive / Sheets sync | One current row per organization in a Sheet stored in a designated Drive folder | `app/sheets.py` (planned) | **Not implemented** (Phase 6) |
+| 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to the API only | `app/main.py`, `app/ui/` | Home page and navigation implemented; full dashboard and manual review are Phase 7 |
+
+The current runtime shape:
+
+```
+Browser ─► Streamlit (app/main.py, app/ui/, 127.0.0.1:8501)
+                │  HTTP (httpx, API_BASE_URL) — server-side, no browser CORS
+                ▼
+           FastAPI (app/api/, 127.0.0.1:8000, /api/v1, /docs, /redoc)
+             │                 │                         │
+             ▼                 ▼                         ▼
+     app/db.py (SQLite)   data/demo/emails.json   app/analyzer.py ─► OpenAI
+     organizations only   synthetic source         proposal only, no DB writes
+                          emails (read-only)
+```
+
+Gmail (Phase 9) and Google Sheets in Drive (Phase 6) are **not implemented**;
+the Google Sheet in a designated Drive folder remains the intended output.
+
 ## 2. Email processing workflow
 
 1. **Ingest** — read the email and its metadata. Same `source` +
@@ -55,6 +86,29 @@ rules below, writes to the database.
    dashboard; a reviewer's decision creates a new version (`source = manual`).
 10. **Sync** — upsert the current state of each organization into Google
     Sheets.
+
+### 2a. Candidate selection vs final matching (DECISIONS D13 — not implemented, Phase 5)
+
+The analyzer's optional current-response context (§9a, D11) must be chosen
+before step 4, while final matching (step 6) needs the analyzer's
+`organization.name`. These are two distinct steps:
+
+1. **Preliminary candidate selection (before analysis).** Only the exact
+   invited contact (§3 rule 1) or the reliable alternative-sender conditions
+   that do not need the AI output (invitation thread ID + sender domain mapped
+   to exactly one invited organization, §3 rule 2) may name **one** candidate
+   organization. Domain alone never does. No candidate → no context.
+2. **Context.** Only that candidate's current-response context
+   (representatives of its current version) may be sent to the analyzer;
+   never other organizations' data.
+3. **Final validation (after analysis).** Organization identity is validated
+   with the analyzer output (`organization.name` consistent, §3 rule 2) and
+   invitation association is checked (§3 rule 4), together with §5.4.
+4. **Persistence.** `assign_email_match` is called only after final
+   validation succeeds — no final match is stored for a candidate.
+5. **Failure.** No candidate, an inconsistent candidate or an ambiguous
+   result → manual review (`ORGANIZATION_NOT_MATCHED` /
+   `INVITATION_NOT_ESTABLISHED`); the current response is not changed.
 
 ## 3. Organization and invitation matching
 
@@ -207,7 +261,10 @@ All keys are required; additional properties are prohibited.
   positions must be supported by the email. The sender is included only if
   the email establishes that the sender attends. Non-attending contact
   persons go to `contact_details`. No upper limit in the schema, so no data
-  is silently dropped.
+  is silently dropped. For `ADDITIONAL_INFO`, also a person named in the
+  email who matches a representative from the caller-supplied current
+  response context and about whom the email gives new information. All
+  values must come from the email itself. (Approved clarification, D11.)
 - `attending_count_stated` — a number **explicitly stated** in the email
   ("one of us", "two people"); otherwise `null`. Never derived from the
   number of names.
@@ -373,8 +430,112 @@ the relevant version.
   anything based on email content.
 - All database writes and synchronization decisions are made by backend code
   (§5.4, §6), never directly by AI output.
-- Email length is limited before sending (limit set in Phase 4 / 10).
+- Email length is limited before sending (subject + body ≤ 20,000 characters,
+  context ≤ 5,000 characters; §9a).
 - Secrets come from `.env` / `credentials/` only and are never committed.
+
+## 9a. AI Email Analyzer (Phase 4 — `app/analyzer.py`, DECISIONS D11)
+
+**Interface:** `analyze_email(EmailInput, *, settings=None, client=None) ->
+AnalysisResult`. `EmailInput` = subject, body and optional
+`CurrentResponseContext` (already-recorded representatives of ONE
+organization: first name, last name, position, email). The caller supplies the
+context; the analyzer never reads the database. `AnalysisResult` = `ok`,
+`output` (the 12-key §5.1 object), `error_code`, `error_message`
+(Azerbaijani), `error_detail` (English, redacted), `model`, `request_id`.
+
+**Boundary:** the analyzer only builds the request, calls OpenAI and validates
+the output **structure**. It performs no database writes, no matching, no
+duplicate detection, no merging and no §5.4 business validation — all of these
+are Phase 5.
+
+**Request:** OpenAI Responses API (`client.responses.create`), system prompt
+as `instructions`, one user message with the blocks
+`<current_response_context>` (JSON, optional), `<email_subject>`,
+`<email_body>`. Inside data, the opening `<` of any reserved-tag variant
+(opening or closing, any capitalization, whitespace or newlines, attributes,
+backslash-escaped `/`, missing `>`) is replaced with `&lt;`; all other text is
+unchanged so evidence stays verbatim. Context values are neutralized before
+JSON serialization, and the 5,000-character limit applies to the text actually
+sent. Strict JSON Schema
+Structured Outputs with the §5.1 schema (identical copy, drift tested),
+`store=False`, `max_output_tokens=16000`, timeout 60 s, model only from
+`OPENAI_MODEL`, no temperature.
+
+**Limits:** subject + body ≤ 20,000 characters (`INPUT_TOO_LONG`), serialized
+context ≤ 5,000 characters (`CONTEXT_TOO_LARGE`), empty body (`EMPTY_INPUT`);
+invalid input never reaches the API and is never truncated.
+
+**Retries:** only the SDK (`max_retries=2`: connection errors, 408, 409, 429,
+5xx). No application-level retry loop. An incomplete response (HTTP 200,
+`status="incomplete"`) is not an HTTP failure, is not retried and returns
+`INCOMPLETE` with no partial output.
+
+**Error codes:** `CONFIGURATION_MISSING`, `EMPTY_INPUT`, `INPUT_TOO_LONG`,
+`CONTEXT_TOO_LARGE`, `AUTHENTICATION_FAILED`, `RATE_LIMITED`, `TIMEOUT`,
+`CONNECTION_ERROR`, `BAD_REQUEST`, `API_ERROR`, `REFUSED`, `INCOMPLETE`,
+`INVALID_OUTPUT`. API keys never appear in results, errors or logs.
+
+**Output parsing:** output is parsed only when the response status is
+explicitly `completed`; `incomplete` → `INCOMPLETE`; any other value (missing,
+`in_progress`, `queued`, `failed`, `cancelled`, unknown) → `API_ERROR`, never
+with output. Duplicate JSON keys are rejected (`INVALID_OUTPUT`);
+empty/whitespace strings become null only for free-text fields — an empty
+enum value (status, response_type, codes) stays invalid.
+
+**Verification limitation:** the standard suite uses a fake client and does
+**not** verify that OpenAI accepts the §5.1 schema in strict mode (in
+particular the nullable `status` enum) or real model accuracy. The live smoke
+test stays disabled unless credentials are configured. Live integration may be
+claimed only after a successful real API request has been recorded.
+
+**Privacy:** `store=False` disables storing the response as Responses API
+application state for later API retrieval; it does **not** guarantee that
+OpenAI retains nothing. Under standard terms, abuse-monitoring logs may keep
+prompts and responses for up to 30 days. API data is not used for model
+training by default. Zero Data Retention and Modified Abuse Monitoring are
+separate arrangements that require OpenAI approval and configuration; they are
+not enabled or assumed for this project. Transmitted data is minimized to the
+subject, body and, when applicable, minimal context of one organization. The
+demo uses synthetic data only; using real emails requires a privacy review and
+project-owner authorization.
+
+## 9b. HTTP API and frontend (Sprint 1 foundation, DECISIONS D12)
+
+**API** — FastAPI application `app.api.main:app`, served locally by Uvicorn on
+`127.0.0.1:8000`. Versioned routes under `/api/v1`; Swagger UI `/docs`, ReDoc
+`/redoc`, OpenAPI `/openapi.json`. Endpoint reference: [API.md](API.md).
+
+| Method | Path | Source | Writes? |
+|--------|------|--------|---------|
+| GET | `/api/v1/health` | settings, database file (read-only check) | No; never creates a database |
+| GET | `/api/v1/organizations`, `/{organization_id}` | `db.list_organizations`, `db.get_organization` | No |
+| GET | `/api/v1/demo/emails`, `/{provider_message_id}` | `data/demo/emails.json` (source fields only) | No; never ingests |
+| POST | `/api/v1/analyze` | `analyzer.analyze_email` | No; never opens the database |
+
+Rules:
+
+- The API never silently applies business updates. `/analyze` returns the
+  analyzer proposal only — no matching, duplicate detection, state changes,
+  response versions or merges (Phase 5).
+- `data/demo/expected_results.json` is a test oracle and is never exposed by
+  the API or the UI.
+- Organization endpoints require a bootstrapped database
+  (`python -m app.bootstrap`); otherwise `503 DATABASE_NOT_INITIALIZED`.
+- Errors use `{"detail": {"code", "message"}}` (Azerbaijani message); the
+  analyzer's technical `error_detail` is never returned to API clients.
+- No authentication and no CORS middleware: local development only. Before
+  any exposure beyond `127.0.0.1`, authentication must be designed and approved.
+
+**Frontend** — Streamlit multipage app (`st.navigation`, top navigation that
+collapses into a menu on narrow screens): Ana səhifə, Təşkilatlar, Demo
+e-poçtlar, Sistem haqqında. Pages call the API through `app/ui/api_client.py`
+(HTTPX, `API_BASE_URL`); they never import `app.db` or `app.analyzer`. Theme,
+local binding (`127.0.0.1`) and minimal toolbar: `.streamlit/config.toml`.
+
+**Bootstrap** — `python -m app.bootstrap` runs `db.init_db` and
+`db.import_organizations` (idempotent). It never ingests the demo emails and
+never creates responses or processing results.
 
 ## 10. Demo vs production
 
@@ -386,19 +547,21 @@ the relevant version.
 
 ## 11. Project structure
 
-Existing: `app/__init__.py`, `app/config.py`, `app/main.py` (Streamlit entry
-point) — Phase 1; `data/demo/` — Phase 2; `app/db.py` — Phase 3; `tests/`,
-`docs/`.
-
-Planned, added only in their phases:
-
 ```
 app/
-  db.py          SQLite schema and queries          (Phase 3)
-  analyzer.py    OpenAI call + JSON validation      (Phase 4)
-  agent.py       processing workflow                (Phase 5)
-  sheets.py      Google Sheets sync                 (Phase 6)
-  ui/            Streamlit pages                    (Phase 7)
-data/demo/       synthetic emails, invited-organization dataset,
-                 expected results                   (Phase 2)
+  config.py        settings from .env                          (Phase 1)
+  main.py          Streamlit entry point + navigation          (Phase 1, Sprint 1)
+  db.py            SQLite schema and data access               (Phase 3)
+  analyzer.py      OpenAI call + structural validation         (Phase 4)
+  bootstrap.py     idempotent schema + organization import     (Sprint 1)
+  api/             FastAPI app, dependencies, routes, schemas  (Sprint 1)
+  ui/              api_client, layout components, 4 pages     (Sprint 1)
+  agent.py         processing workflow                         (Phase 5 — planned)
+  sheets.py        Google Sheets sync                          (Phase 6 — planned)
+data/demo/         synthetic emails, organizations, expected results (Phase 2)
+.streamlit/        Streamlit theme and local server settings  (Sprint 1)
+tests/             pytest suites (offline)
+docs/              requirements, architecture, decisions, status, API
 ```
+
+The full dashboard and manual review workflow (Phase 7) extend `app/ui/`.

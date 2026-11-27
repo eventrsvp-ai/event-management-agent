@@ -1,178 +1,204 @@
 # Project Status — Event Management Agent
 
-Last updated: 2026-11-25
+**Single source of truth for execution status.** Only verified facts are
+recorded here. Last updated: 2026-11-27. The roadmap after Phase 4 and the
+team role distribution will be prepared later together with the team.
 
-## Current phase
+## Snapshot (verified 2026-11-27)
 
-None in progress. **Phase 0, Phase 1, Phase 2 and Phase 3 are COMPLETE and
-approved.** Phase 4 (AI Email Analyzer) is **NOT STARTED** and awaits
-explicit project owner approval.
+| Item | Value |
+|------|-------|
+| Branch | `main` |
+| Latest commit (local = `origin/main`) | `65280ee` — `docs: mark Phase 3 complete` (0 ahead / 0 behind) |
+| Local working tree | **Uncommitted:** Phase 4 implementation, the Sprint 1 foundation (FastAPI `app/api/`, `app/bootstrap.py`, Streamlit `app/ui/`, new `app/main.py`, `.streamlit/config.toml`, tests, `requirements.txt`, `.env.example`, `app/config.py`) and documentation (`README.md`, `docs/API.md`, `docs/SPRINT_1_FOUNDATION.md`, D12, handover documents, `.github/` templates). Nothing staged. |
+| Completed phases | 0, 1, 2, 3 (approved and pushed) |
+| Phase 4 | **IMPLEMENTED — AWAITING FINAL PROJECT OWNER ACCEPTANCE** |
+| Sprint 1 foundation (API + Home page) | **IMPLEMENTED AND LOCALLY VERIFIED — AWAITING OWNER REVIEW** (D12) |
+| Phases not started | 5 and later |
+| Python / key packages | 3.13.14 · streamlit 1.67.0 · python-dotenv 1.2.4 · openai 3.60.0 · fastapi 0.165.0 · uvicorn 0.54.0 · httpx 0.29.0 · pytest 9.2.0 (`pip check` clean) |
 
-## Completed phases
+### Test results (2026-11-27, `python -m pytest -q`)
 
-- **Phase 0 — Project Planning** — COMPLETE, approved 2026-11-25; finalized
-  in commit `73a0617` (`docs: finalize Event Management Agent Phase 0`).
-- **Phase 1 — Environment and Repository** — COMPLETE, approved 2026-11-25;
-  finalized in commit `98c9d10` (`chore: finalize Phase 1 GitHub setup`);
-  acceptance checks recorded in commit `8fbf71b`.
-- **Phase 2 — Demo Dataset** — COMPLETE, approved 2026-11-25; committed in
-  `cc42d6a` (`feat: add Event Management Agent demo dataset`) and pushed to
-  `origin/main`.
-- **Phase 3 — Database and Data Models** — COMPLETE, approved 2026-11-25;
-  committed in `ae1cd89` (`feat: implement SQLite database and data models`)
-  and pushed to `origin/main`.
+**334 passed, 9 skipped.** All tests are offline; the suite also passes with
+outbound network blocked (loopback allowed).
 
-## Phase 0 (complete)
+| Module | File | Kind | Result |
+|--------|------|------|--------|
+| Configuration | `tests/test_config.py` | unit | 5 passed |
+| App startup | `tests/test_app_startup.py` | unit (Streamlit AppTest) | 1 passed |
+| Demo dataset | `tests/test_demo_dataset.py` | fixture integrity | 38 passed |
+| Database | `tests/test_db.py` | unit (temporary SQLite files) | 84 passed |
+| Analyzer | `tests/test_analyzer.py` | unit (fake OpenAI client) | 138 passed |
+| Analyzer live | `tests/test_analyzer.py` | live OpenAI smoke | **9 skipped — not run** |
+| API | `tests/test_api.py`, `test_api_organizations.py`, `test_api_demo.py`, `test_api_analyzer.py` | FastAPI `TestClient`, temporary DBs, fake analyzer client | 49 passed |
+| Bootstrap | `tests/test_bootstrap.py` | unit | 5 passed |
+| UI | `tests/test_ui.py` | Streamlit AppTest routed in-process to the real API; HTTPX mock transport | 14 passed |
+
+Manual verification (2026-11-27): bootstrap 7/0 then 0/7; Uvicorn and Streamlit
+listening on `127.0.0.1` only; every endpoint over real HTTP; Swagger "Try it
+out" on `/analyze` (503 `CONFIGURATION_MISSING`); browser at 1366 px and 375 px
+(no horizontal page overflow, mobile navigation menu works).
+
+Not implemented yet: end-to-end processing tests (Phase 5), Google Sheets
+tests (Phase 6), dashboard tests (Phase 7), live accuracy evaluation (Phase 8).
+
+**Important:** the Phase 4 tests use a fake OpenAI client. They verify request
+construction and response handling, **not** real model accuracy and **not**
+that OpenAI accepts the §5.1 schema in strict mode. No real API request has
+been made.
+
+### Pending acceptance items
+
+1. Owner acceptance of Phase 4 (code-review fixes M1, L1–L6 applied).
+2. Owner review of the Sprint 1 foundation (API, Home page, D12).
+3. Commit and push (only after approval).
+
+### Open limitations and risks
+
+| # | Item | Severity | Owner action |
+|---|------|----------|--------------|
+| M2 | Live Structured Outputs acceptance of §5.1 (nullable `status` enum) and live model accuracy unverified | MEDIUM | Provide project OpenAI key and model; run the live smoke test |
+| A1 | Workflow order: candidate selection before analysis vs final matching after analysis | — | **Resolved in documentation** by D13 / ARCHITECTURE §2a; implementation belongs to Phase 5 |
+| A2 | Phase numbering after Phase 4 | LOW | Roadmap to be prepared later with the team |
+| A3 | `.env` is read relative to the current directory, while the database path resolves relative to the project root | LOW | Run commands from the project root; change only with approval |
+| A4 | Transitive dependencies are not pinned (only direct ones) | LOW | Decide on a lock file |
+| A5 | No CI and no branch protection on GitHub | LOW | Owner decides (TEAM_WORKFLOW.md) |
+| A6 | Original rule "one phase at a time" vs. parallel team work | LOW | Decide with the team together with the role distribution |
+| A7 | Look-alike Unicode characters (e.g. fullwidth `＜`) are not neutralized as delimiters | LOW | Review in Phase 10 |
+| A8 | No authentication on the API/UI (D12) — safe only on `127.0.0.1` | MEDIUM before any exposure | Design and approve authentication before deployment |
+| A9 | Swagger UI / ReDoc load their assets from a public CDN; offline they render blank (`/openapi.json` still works) | LOW | Self-host assets if offline docs are required |
+| A10 | Responsive layout verified by browser emulation (1366 px, 375 px), not on physical devices | LOW | Check on real devices during Phase 7 |
+| A11 | Input validation used to run after the OpenAI configuration check | — | **Fixed 2026-11-27:** input is validated first (`EMPTY_INPUT` / `INPUT_TOO_LONG` / `CONTEXT_TOO_LARGE` → HTTP 400 without an API key); regression tests added |
+
+### Outstanding dependencies and credentials
+
+- Project OpenAI API key and model name (Phase 4 live verification, Phase 8).
+- Google service account, Drive folder and Sheet (Phase 6).
+- Gmail read-only access (Phase 9).
+- Collaborator invitations and GitHub settings — owner only.
+
+### Exact next step
+
+Owner reviews Phase 4, the Sprint 1 foundation and the documentation, then
+either accepts (→ commit and push) or requests changes. Phase 5 is **not
+started** and requires explicit approval, including a decision on item A1.
+
+---
+
+## Phase history
+
+### Phase 0 — Project Planning (COMPLETE)
 
 - [x] Requirements, scope, statuses, required/optional fields, risks — `docs/REQUIREMENTS.md`
 - [x] Architecture, matching, duplicates, schema, update rules, data model — `docs/ARCHITECTURE.md`
 - [x] Owner decisions A1–A9 and technical decisions D1–D9 — `docs/DECISIONS.md`
-- [x] Final approval of Phase 0 documents and D1–D9 (2026-11-25)
+- [x] Approved 2026-11-25; commit `73a0617`
 
-## Phase 1 (COMPLETE)
+### Phase 1 — Environment and Repository (COMPLETE)
 
 - [x] Local Git repository, branch `main`; initial commit `adceaa1`
-  (`chore: initialize Event Management Agent project`, 13 files)
-- [x] Python virtual environment `.venv` — Python 3.13.14
-- [x] All approved dependencies are installed in the Python 3.13 virtual
-  environment — `requirements.txt`: streamlit 1.67.0, python-dotenv 1.2.4,
-  pytest 9.2.0; `pip check`: no broken requirements
-- [x] Project structure — `app/`, `tests/`, `docs/`
-- [x] Configuration — `app/config.py`, `.env.example` (placeholders only), `.gitignore`
-- [x] The Streamlit application (`app/main.py`) starts successfully
-  (headless start, health check `ok`) and displays the Azerbaijani title
-  "Tədbir İdarəetmə Agenti"
-- [x] Tests — 5/5 passed (4 config, 1 app startup)
-- [x] **Private GitHub repository** —
-  <https://github.com/eminsultanov7777/event-management-agent>
-  (created empty 2026-11-25: no README, `.gitignore` or license)
-- [x] Remote `origin` configured; `main` pushed without force and tracking
-  `origin/main`
-- [x] Local `main` and remote `origin/main` synchronized at the verified
-  commit `98c9d10` (0 ahead / 0 behind)
+- [x] Python 3.13 virtual environment; dependencies installed; `pip check` clean
+- [x] `app/config.py`, `.env.example` (placeholders only), `.gitignore`
+- [x] `app/main.py` starts (health `ok`) with the Azerbaijani title "Tədbir İdarəetmə Agenti"
+- [x] Private GitHub repository <https://github.com/eminsultanov7777/event-management-agent>; `origin` configured
+- [x] Commits `98c9d10`, `8fbf71b`
 
-## Phase 2 (COMPLETE)
+### Phase 2 — Demo Dataset (COMPLETE)
 
-Files created:
+- [x] `data/demo/organizations.csv` (7 synthetic organizations), `emails.json`
+  (10 synthetic emails), `expected_results.json` (10 records, 12-key AI output),
+  `README.md` (Azerbaijani)
+- [x] `tests/test_demo_dataset.py` — 38 tests (37 in Phase 2 + 1 contact-email
+  test added with the approved demo-006 fixture fix in Phase 3)
+- [x] Scenarios 001–010; languages: Azerbaijani 5, English 3, Russian 2
+- [x] The dataset is test data only; it is not connected to any runtime workflow
+- [x] Commit `cc42d6a`; fixture fix in `ae1cd89`
 
-- `data/demo/organizations.csv` — 7 synthetic invited organizations
-  (unique IDs, contacts, domains, invitation thread IDs; `.example.test` only)
-- `data/demo/emails.json` — 10 synthetic emails, chronological, timezone-aware
-- `data/demo/expected_results.json` — 10 expected-result records; every
-  non-duplicate record has a full 12-key AI output per ARCHITECTURE §5.1
-- `data/demo/README.md` — dataset documentation (Azerbaijani)
-- `tests/test_demo_dataset.py` — 37 fixture integrity tests (standard library + pytest),
-  including the correction review-history test (demo-008 → demo-009)
+### Phase 3 — Database and Data Models (COMPLETE)
 
-Scenario coverage: confirmation (001); confirmation with one named
-representative, not `PARTIAL` (002); rejection with reason (003); rejection
-without reason + prompt-injection security test (004); partial (005);
-ambiguous reply from alternative sender (006); additional information (007);
-three representatives (008); explicit correction to `PARTIAL` (009); exact
-content duplicate (010). Languages: Azerbaijani (5), English (3), Russian (2).
+- [x] `app/db.py`: 6 STRICT tables, 4 indexes, 24 triggers, `user_version` = 1,
+  foreign keys, 5 s busy timeout, explicit transactions with rollback,
+  idempotent organization import, append-only history, write-once matching,
+  automatic state/match logging, secret redaction, review-state aggregation
+- [x] Re-verified 2026-11-27 on a fresh database: `integrity_check` ok,
+  `foreign_key_check` 0 rows, import 7/0 then 0/7
+- [x] `tests/test_db.py` — 84 tests
+- [x] Decision D10 (C1–C9); commits `ae1cd89`, `65280ee`
+- Not included (Phase 5): ingestion workflow, matching, duplicate detection,
+  update rules, state-transition rules
 
-Review flag after corrections (owner clarification): the flag describes the
-current version; a valid explicit `CORRECTION` may clear it only when it
-fully resolves the issue. demo-009 → version 2 `PARTIAL`, flag `false`;
-version 1 and its `MORE_THAN_TWO_REPRESENTATIVES` reason stay in history.
+### Phase 4 — AI Email Analyzer (IMPLEMENTED, AWAITING FINAL OWNER ACCEPTANCE — uncommitted)
 
-- [x] Dataset files created and validated
-- [x] Full test suite: 42 passed (5 Phase 1 + 37 dataset)
-- [x] Streamlit app still starts (health check `ok`)
-- [x] Owner approval (2026-11-25)
-- [x] Committed (`cc42d6a`) and pushed; local `main` and `origin/main`
-  synchronized at `cc42d6a` (0 ahead / 0 behind)
+- [x] `app/analyzer.py`: `analyze_email` with `EmailInput`,
+  `CurrentResponseContext`, `KnownRepresentative`, `AnalysisResult`; §5.1
+  schema copy (drift-tested); English system prompt; Responses API
+  (`store=False`, `max_output_tokens=16000`, timeout 60 s, SDK
+  `max_retries=2`); structural validation; 13 error codes with Azerbaijani
+  messages and redacted English details; no database access
+- [x] `tests/test_analyzer.py`: 133 mock-based tests + 9 live tests (skipped)
+- [x] `requirements.txt`: `openai==3.60.0`
+- [x] Code-review corrections: M1 (reserved-tag neutralization incl.
+  attributes, case, whitespace, `\/`, unterminated tags, context values),
+  L1 (empty enum values stay invalid), L2 (context limit on text sent),
+  L3 (duplicate JSON keys rejected), L4 (only `status == "completed"` is
+  parsed), L5 (docstring), L6 (test tightened)
+- [x] ARCHITECTURE §5.2 clarification and §9a; decision D11
+- [ ] Live OpenAI smoke test — **not run** (no credentials); M2 open
+- [ ] Owner acceptance
+- [ ] Commit and push (after approval)
 
-## Phase 3 (COMPLETE)
+### Sprint 1 foundation — API + Home page (IMPLEMENTED AND LOCALLY VERIFIED — AWAITING OWNER REVIEW, uncommitted)
 
-Files:
+- [x] FastAPI `app.api.main:app`: `/api/v1/health`, `/organizations`,
+  `/organizations/{id}`, `/demo/emails`, `/demo/emails/{id}`, `POST /analyze`;
+  Swagger `/docs`, ReDoc `/redoc`, OpenAPI `/openapi.json`
+- [x] `python -m app.bootstrap` (idempotent; no emails, no responses)
+- [x] Streamlit multipage UI: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Sistem
+  haqqında; API client over HTTPX; theme and local binding in `.streamlit/config.toml`
+- [x] Dependencies `fastapi==0.165.0`, `uvicorn==0.54.0`, `httpx==0.29.0`
+  (Python 3.13 compatible; no other package upgraded)
+- [x] 74 new offline tests (49 API, 5 bootstrap, 14 UI, 1 config, 5 analyzer
+  input-order regression tests)
+- [x] Input validation runs before the OpenAI configuration check (A11 fixed)
+- [x] Database schema and ARCHITECTURE §5.1 unchanged; no Phase 5 code
+- [x] Docs: `docs/API.md`, `docs/SPRINT_1_FOUNDATION.md`, ARCHITECTURE §1a/§9b/§11,
+  REQUIREMENTS FR-14/FR-15/NFR-08, DECISIONS D12
+- [ ] Owner review; commit and push after approval
 
-- `app/db.py` — new: SQLite schema (6 STRICT tables, 4 indexes, 24 triggers),
-  `PRAGMA user_version` = 1, connections (foreign keys on, 5 s busy timeout),
-  explicit transactions with rollback, idempotent `init_db`, organization CSV
-  import, email insert, write-once match assignment, processing-state updates,
-  processing logs with secret redaction, response version creation, review-state
-  aggregation, read-only history helpers
-- `tests/test_db.py` — new: 84 tests (temporary databases only)
-- `data/demo/expected_results.json`, `data/demo/README.md`,
-  `tests/test_demo_dataset.py` — owner-approved fixture fix: demo-006
-  `contact_email` = invited contact; `response_sender_email` added to every
-  expected current response; new test for the distinction
-- `.gitignore` — added `*.db-journal`, `*.db-wal`, `*.db-shm` (C8)
-- `docs/ARCHITECTURE.md` §7 / §11, `docs/DECISIONS.md` (D10) — updated
+### Phase 5 and later — NOT STARTED
 
-- [x] All six tables, constraints, indexes and triggers created; repeat
-  initialization is harmless; unsupported schema versions refused
-- [x] Organization import: first run 7 inserted / 0 unchanged, second run
-  0 inserted / 7 unchanged (verified on a database file via `DATABASE_PATH`);
-  conflicts raise and roll back
-- [x] History protection: versions, representatives, logs, organizations
-  cannot be updated or deleted; finalized versions accept no representatives;
-  pointer only forward to the latest own version; one version per source email
-- [x] Canonical duplicates: existing original, same fingerprint, never itself,
-  no chains; duplicates terminal and never a version source
-- [x] Review state: version-level reasons preserved; organization-level state
-  keeps independent pending email issues after a correction
-- [x] Fixture replay 002 → 007, 008 → 009 and 006 (alternative sender)
-  matches `expected_results.json`
-- [x] Contact distinction: `contact_email` = invited contact,
-  `response_sender_email` = actual sender (verified in fixtures and database)
-- [x] Full test suite: 127 passed (5 Phase 1 + 38 Phase 2 + 84 Phase 3)
-- [x] Streamlit still starts (health `ok`); no new dependencies;
-  `app/main.py`, `app/config.py`, `requirements.txt`, dataset unchanged
-- [x] Owner approval (2026-11-25)
-- [x] Committed (`ae1cd89`, 9 files) and pushed; local `main` and
-  `origin/main` synchronized at `ae1cd89` (0 ahead / 0 behind)
+The remaining roadmap and the team role distribution will be prepared later
+together with the team. Phase 5 must follow D13 (ARCHITECTURE §2a).
 
-## Pending tasks
+## Approved decisions
 
-- Phases 4–12 per the approved roadmap. Not started.
+- A1–A9 (owner decisions), D1–D9 (technical), D10 (database, C1–C9),
+  D11 (AI Email Analyzer; Phase 4 awaiting acceptance), D12 (API and
+  frontend foundation; awaiting review), D13 (candidate selection vs final
+  matching; documented for Phase 5) — `docs/DECISIONS.md`
 
-## Approved technical decisions
+## Verification log
 
-- A1–A9 (owner decisions) — `docs/DECISIONS.md`
-- D1–D9 (technical decisions) — `docs/DECISIONS.md`
-- D10 (database implementation, C1–C9) — `docs/DECISIONS.md`
-
-## Known issues / blockers
-
-- Project OpenAI API credentials not available → live AI cannot be verified
-  (blocks live verification in Phase 4, not mocked development).
-- Google service account, Drive folder and Sheet not yet set up (needed by
-  Phase 6).
-- Demo dataset expected results are ground truth for later phases; they are
-  not evidence that any analyzer or processing logic works (not yet built).
-- GitHub CLI (`gh`) is not installed (not required so far).
-- Resolved (owner-approved fixture fix): demo-006 `contact_email` is now the
-  canonical invited contact (`secretary@caspian-data-institute.example.test`);
-  every expected current response also records `response_sender_email`
-  (demo-006: `a.petrova@caspian-data-institute.example.test`). Email metadata,
-  the AI schema and all other expected results are unchanged.
-
-## Latest successful verification
-
-2026-11-25 — Phase 3 database checks: 127 tests passed (84 database tests on
-temporary databases; demo-006 fixture fix verified); organization import 7/0 then 0/7 on a database file;
-Streamlit health `ok`; `git diff --check` clean; no secrets in changed files
-(only the redaction regex and a fake test value); no database files inside the
-project folder; unrelated files unchanged; commit `ae1cd89` pushed and verified
-on `origin/main` (0 ahead / 0 behind) and visible on GitHub.
-
-2026-11-25 — Phase 2 dataset checks: JSON/CSV parse; IDs, references,
-timestamps, ordering, schema keys, evidence quotes, D4 fingerprint, D5
-alternative-sender conditions, correction review history verified by tests;
-full suite 42 passed;
-Streamlit health `ok`; no secrets in new files; no application files changed;
-dataset commit `cc42d6a` pushed and verified on `origin/main` (0 ahead / 0 behind).
-
-2026-11-25 — Phase 1 acceptance checks: Python 3.13.14; dependencies
-installed (`pip check` clean); 5/5 tests passed; Streamlit started headless
-(health `ok`) with the Azerbaijani title; no secrets or sensitive files in any
-commit; `.gitignore` verified; GitHub repository private (anonymous API
-request returns 404); local `main` and `origin/main` synchronized at
-`98c9d10`.
-
-## Next approved step
-
-None. Phase 4 — AI Email Analyzer is NOT STARTED and requires explicit
-project owner approval.
+- **2026-11-27 — final cleanup** (D13 documented, input-validation order fixed,
+  draft roadmap/role documents removed): 334 passed / 9 skipped.
+- **2026-11-27 — Sprint 1 foundation:**
+  - 325 passed / 9 skipped, also with outbound network blocked;
+  - `pip check` clean; `git diff --check` clean;
+  - real HTTP check of all endpoints; Swagger, ReDoc and OpenAPI return 200;
+  - browser check at desktop and mobile widths;
+  - fresh database bootstrap 7/0 → 0/7.
+- **2026-11-27 — project-wide audit:**
+  - 260 passed / 9 skipped, also with outbound network blocked;
+  - per-module results as above;
+  - `pip check` clean; Streamlit health `ok`; `git diff --check` clean;
+  - schema test passes;
+  - database: 6 tables / 4 indexes / 24 triggers, integrity ok;
+  - secret scan of the working tree and the full Git history: none;
+  - all demo addresses `.example.test`;
+  - fresh clone + `py -3.13 -m venv` + `pip install -r requirements.txt` →
+    260 passed / 9 skipped, Streamlit health `ok`.
+- **2026-11-27 — Phase 4** after code-review corrections: 260 passed, 9 skipped.
+- **2026-11-25 — Phase 3:** 127 passed; commit `ae1cd89` pushed and verified.
+- **2026-11-25 — Phase 2:** 42 passed; commit `cc42d6a` pushed and verified.
+- **2026-11-25 — Phase 1:** 5 passed; repository private (anonymous API 404);
+  synchronized at `98c9d10`.

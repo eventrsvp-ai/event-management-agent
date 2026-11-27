@@ -1,0 +1,21 @@
+# Streamlit settings (D12). Applies when Streamlit is started from the project root.
+
+[server]
+# Local development only: listen on localhost, not on all network interfaces.
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+# Hide developer-only toolbar items (e.g. "Deploy") from end users.
+toolbarMode = "minimal"
+
+# Design system: one primary colour, light neutral surfaces, system sans-serif font.
+[theme]
+base = "light"
+primaryColor = "#1F6FB2"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#1B2430"
+font = "sans-serif"

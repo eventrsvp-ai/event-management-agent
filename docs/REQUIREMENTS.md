@@ -1,6 +1,7 @@
 # Requirements — Event Management Agent
 
-Phase 0 document. Status: **refined, awaiting final approval**.
+Phase 0 document. Status: **approved 2026-11-25** (A1–A9, D1–D9); later
+clarifications are recorded in DECISIONS D10–D11.
 
 ## 1. Goal
 
@@ -29,6 +30,8 @@ Each invited organization is expected to send **two representatives**.
 | FR-11 | Manual review: the user can approve or correct flagged responses and emails that could not be matched. |
 | FR-12 | Synchronize one current row per organization — **including rejections** — to Google Sheets, updating existing rows. |
 | FR-13 | Streamlit dashboard: email list, responses / representatives table, review screen, search and filters. |
+| FR-14 | (Sprint 1) HTTP API with FastAPI under `/api/v1`, documented with Swagger/OpenAPI: health, organizations list/detail, synthetic demo emails list/detail, single-email analysis. Endpoints are ready for frontend integration and never silently apply business updates. Expected results of the demo dataset are never exposed. |
+| FR-15 | (Sprint 1) Azerbaijani Streamlit Home page with working navigation (Ana səhifə, Təşkilatlar, Demo e-poçtlar, Sistem haqqında), a consistent design system and a responsive desktop / mobile layout. Pages use the API, show real data only and mark not-yet-implemented features clearly. |
 
 ## 3. Non-functional requirements
 
@@ -41,6 +44,7 @@ Each invited organization is expected to send **two representatives**.
 | NFR-05 | Processing is idempotent: re-ingesting the same provider message ID creates no new records. |
 | NFR-06 | Simple, understandable code; only the approved stack; Python 3.13; dependency compatibility checked when each dependency is introduced. |
 | NFR-07 | Automated tests use mocked AI responses. Live AI behaviour is reported as verified only after a run with the project's real OpenAI credentials. |
+| NFR-08 | (Sprint 1) No user accounts, Login or Sign Up in the MVP. API and UI listen on `127.0.0.1` only; authentication must be designed and approved before any exposure beyond local development. No wildcard CORS. |
 
 ## 4. Participation status (final)
 
@@ -116,14 +120,16 @@ contact email, organization email domain, invitation thread ID.
 
 **In MVP (Phases 1–8):** one event; multiple invited organizations; 10
 synthetic demo emails from files; SQLite; OpenAI analyzer (tested with mocked
-responses until credentials are available); agent logic; Google Sheets sync
-via service account; Streamlit dashboard; tests.
+responses until credentials are available); FastAPI HTTP API and Streamlit
+Home page (Sprint 1 foundation, FR-14/FR-15); agent logic; Google Sheets sync
+via service account (a Sheet stored in a designated Google Drive folder);
+Streamlit dashboard; tests.
 
 **Later (Phases 9–12):** Gmail API (read-only), production hardening,
 Docker and documentation, presentation.
 
 **Out of scope:** multi-event management; sending emails or auto-replies;
-multiple users / login; OAuth (unless a real technical need arises); other
+multiple users / login / sign-up (NFR-08); OAuth (unless a real technical need arises); other
 databases or queues; Gmail write access; reading attachments; semantic
 (similarity-based) duplicate detection.
 
@@ -131,8 +137,8 @@ databases or queues; Gmail write access; reading attachments; semantic
 
 Confirmation, rejection, partial confirmation (one of two representatives),
 missing information, ambiguous reply, duplicate email, updated reply /
-correction, Azerbaijani, English and Russian emails. Proposed addition: one
-prompt-injection email (safety test).
+correction, Azerbaijani, English and Russian emails, and one prompt-injection
+email as a safety test (demo-004). Implemented in Phase 2 (`data/demo/`).
 
 ## 9. Risks and limitations
 
@@ -147,7 +153,7 @@ prompt-injection email (safety test).
 | Correction mis-detected | Status changed wrongly | Status changes only via `CORRECTION` with explicit correction evidence; otherwise manual review. |
 | Cyrillic names / transliteration | Same person not recognised | Representative identity by email, then name; differences flagged for review. |
 | **Project OpenAI credentials not yet available** | Live AI accuracy unverified | Mocked tests; live verification reported separately once credentials are provided. |
-| Personal data sent to OpenAI | Privacy | Only the needed email text is sent; demo uses synthetic data; reviewed in Phase 10. |
+| Personal data sent to OpenAI | Privacy | Only the email subject, body and minimal current-response context of one organization are sent (`store=False`, which does not guarantee non-retention — see ARCHITECTURE §9a); demo uses synthetic data; reviewed in Phase 10. |
 | OpenAI / Google API outages, rate limits, cost | Processing stops | Errors logged; email can be re-run; retries in Phase 10. |
 | Service account lacks access to the folder / sheet | Sync fails | Setup documented; clear Azerbaijani error. |
 | Manual edits in Google Sheets overwritten by sync | Lost edits | SQLite is the source of truth; edits made in the dashboard. |

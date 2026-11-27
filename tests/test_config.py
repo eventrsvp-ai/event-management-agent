@@ -6,6 +6,7 @@ ENV_VARS = (
     "DATABASE_PATH",
     "GOOGLE_SERVICE_ACCOUNT_FILE",
     "GOOGLE_SHEET_ID",
+    "API_BASE_URL",
 )
 
 
@@ -45,6 +46,13 @@ def test_environment_overrides_env_file(monkeypatch, tmp_path):
     env_file.write_text("OPENAI_MODEL=from-file\n", encoding="utf-8")
     monkeypatch.setenv("OPENAI_MODEL", "from-environment")
     assert load_settings(env_file=str(env_file)).openai_model == "from-environment"
+
+
+def test_api_base_url_default_and_override(monkeypatch):
+    _clear_env(monkeypatch)
+    assert load_settings(env_file=None).api_base_url == "http://127.0.0.1:8000"
+    monkeypatch.setenv("API_BASE_URL", "http://127.0.0.1:9000/")
+    assert load_settings(env_file=None).api_base_url == "http://127.0.0.1:9000"
 
 
 def test_api_key_hidden_from_repr(monkeypatch):
