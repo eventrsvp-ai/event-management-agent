@@ -1,6 +1,6 @@
 import pytest
 from app import db
-from app.processing_state import transition, InvalidTransitionError
+from app.agent.states import transition, InvalidTransitionError
 
 # Expected proposal is independent of the implementation mapping.
 ALLOWED={"RECEIVED":{"ANALYZED","NEEDS_REVIEW","FAILED"},"ANALYZED":{"APPLIED","NO_CHANGE","NEEDS_REVIEW","FAILED"},"FAILED":{"RECEIVED"}}

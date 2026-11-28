@@ -1,4 +1,4 @@
-"""P5.4 proposal: exact transition table requires P5.1 owner confirmation."""
+"""P5.4: processing state transitions approved in P5.1 (#8)."""
 from types import MappingProxyType
 import sqlite3
 from app import db
