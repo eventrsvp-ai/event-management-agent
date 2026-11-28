@@ -19,8 +19,10 @@ else:
         empty_state("Demo məktub tapılmadı. `data/demo/emails.json` faylını yoxlayın.")
     for email in result.data["items"]:
         title = f"{email['provider_message_id']} · {email.get('subject') or '(mövzu yoxdur)'}"
-        with st.expander(title):
-            st.markdown(f"**Göndərən:** `{email['sender_email']}`")
-            st.markdown(f"**Tarix:** {email['received_at']}")
-            st.markdown(f"**Yazışma:** `{email.get('thread_id') or '—'}`")
-            st.text(email["body"])  # plain text: email content is never rendered as markdown
+        with st.expander(title, icon=":material/mail:"):
+            sender_col, date_col, thread_col = st.columns(3)
+            sender_col.markdown(f"**Göndərən:** `{email['sender_email']}`")
+            date_col.markdown(f"**Tarix:** {email['received_at']}")
+            thread_col.markdown(f"**Yazışma:** `{email.get('thread_id') or '—'}`")
+            with st.container(border=True):
+                st.text(email["body"])  # plain text: email content is never rendered as markdown
