@@ -181,3 +181,44 @@ def test_literal_evidence_keeps_original_line_endings():
 
     text = "first\r\nsecond\r\n> old\r\nlast"
     assert _new_reply_segments(text) == ("first\r\nsecond\r\n", "last")
+
+
+@pytest.mark.parametrize("field", ["representative", "contact"])
+@pytest.mark.parametrize("address_text, accepted", [
+    ("ali@example.test", True),
+    ("<ALI@EXAMPLE.TEST>", True),
+    ("(ali@example.test),", True),
+    ("ali@example.test.", True),
+    ("notali@example.test", False),
+    ("team+ali@example.test", False),
+    ("team.ali@example.test", False),
+    ("ali@example.test.evil", False),
+    ("ali@example.test-extra", False),
+    ("ali@example.test2", False),
+    ("ali@example.test@evil.test", False),
+    ("> ali@example.test", False),
+])
+def test_extracted_email_requires_complete_address(field, address_text, accepted):
+    p = proposal(1)
+    target = p["representatives"][0] if field == "representative" else p["contact_details"]
+    target["email"] = "ali@example.test"
+    original = deepcopy(p)
+    result = validate_analysis(p, body(1) + "\n" + address_text)
+    assert result.ok is accepted, result.errors
+    assert p == original
+    if not accepted:
+        label = "representatives[0]" if field == "representative" else "contact_details"
+        assert f"{label}.email absent from body" in result.errors
+        assert "VALIDATION_FAILED" in result.reasons
+    else:
+        validated = (result.analysis["representatives"][0] if field == "representative"
+                     else result.analysis["contact_details"])
+        assert validated["email"] == "ali@example.test"
+
+
+def test_complete_plus_address_is_accepted_and_normalized():
+    p = proposal(1)
+    p["contact_details"]["email"] = "Ali+Team@Example.Test"
+    result = validate_analysis(p, body(1) + "\n<ALI+TEAM@EXAMPLE.TEST>")
+    assert result.ok, result.errors
+    assert result.analysis["contact_details"]["email"] == "ali+team@example.test"

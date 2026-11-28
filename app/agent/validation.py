@@ -28,6 +28,26 @@ def _name_occurs(value: str, body: str) -> bool:
     return re.search(r"(?<!\w)" + re.escape(value) + r"(?!\w)", body) is not None
 
 
+# Match complete, ordinary unquoted addresses, not arbitrary substrings.
+# The local part includes dot-atom punctuation (including plus addressing).
+# A final sentence period is a delimiter, but a further domain label is not.
+_EMAIL_TOKEN = re.compile(
+    r"(?<![\w.!#$%&'*+/=?^`{|}~@-])"
+    r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+"
+    r"(?![\w@-]|\.[\w.-])"
+)
+
+
+def _email_occurs(value: str, body: str) -> bool:
+    """Compare whole addresses using the same normalization as persistence.
+
+    Unrecognized address syntax is sent to review rather than guessed.
+    The body and all evidence quotes remain verbatim.
+    """
+    return any(db.normalize_email(match.group()) == value
+               for match in _EMAIL_TOKEN.finditer(body))
+
+
 # Recognize the quoted-reply markers already described in the analyzer prompt.
 # This deliberately conservative policy is proposed for Project Lead review.
 _QUOTED_HEADER = re.compile(
@@ -111,7 +131,7 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
                 except ValueError:
                     errors.append(f"{label}.email invalid")
                     continue
-                if not any(v.casefold() in segment.casefold() for segment in segments):
+                if not any(_email_occurs(norm, segment) for segment in segments):
                     errors.append(f"{label}.email absent from body")
                 obj[field] = norm
             elif field in ("first_name", "last_name", "name"):
