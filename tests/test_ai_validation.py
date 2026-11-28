@@ -9,14 +9,18 @@ EMAILS={r["provider_message_id"]:r for r in json.loads((DATA/"emails.json").read
 EXPECTED={r["provider_message_id"]:r for r in json.loads((DATA/"expected_results.json").read_text(encoding="utf-8"))}
 
 
-def proposal(i): return deepcopy(EXPECTED[f"demo-{i:03d}"]["expected_ai_output"])
-def body(i): return EMAILS[f"demo-{i:03d}"]["body"]
+def proposal(i):
+    return deepcopy(EXPECTED[f"demo-{i:03d}"]["expected_ai_output"])
+def body(i):
+    return EMAILS[f"demo-{i:03d}"]["body"]
 
 
 @pytest.mark.parametrize("i",range(1,10))
 def test_all_expected_ai_outputs(i):
-    p=proposal(i); original=deepcopy(p)
-    result=validate_analysis(p,body(i)); assert result.ok,result.errors
+    p=proposal(i)
+    original=deepcopy(p)
+    result=validate_analysis(p,body(i))
+    assert result.ok,result.errors
     # Additional info has no status; effective response reasons are computed in #16.
     expected=p["review_reasons"] if i==7 else EXPECTED[f"demo-{i:03d}"]["expected_review_reasons"]
     assert list(result.reasons)==expected
@@ -25,44 +29,100 @@ def test_all_expected_ai_outputs(i):
 
 @pytest.mark.parametrize("case",["schema","status_null","additional_status","quote","status_evidence","correction_evidence","invented_name","invented_position","contact","email","email_absent","partial_count","partial_reps","confirmed_one","rejected_reps","reason_without_rejected","invented_reason","negative"])
 def test_rule_counterexamples(case):
-    p=proposal(1); text=body(1)
-    if case=="schema": del p["status"]
-    elif case=="status_null": p["status"]=None
-    elif case=="additional_status": p["response_type"]="ADDITIONAL_INFO"
-    elif case=="quote": p["evidence"][0]["quote"]="made up"
-    elif case=="status_evidence": p["evidence"]=[]
-    elif case=="correction_evidence": p["response_type"]="CORRECTION"
-    elif case=="invented_name": p["representatives"][0]["first_name"]="Nonexistent"
-    elif case=="invented_position": p["representatives"][0]["position"]="Context-only position"
-    elif case=="contact": p["contact_details"]["name"]="Unknown Person"
-    elif case=="email": p["representatives"][0]["email"]="bad"
-    elif case=="email_absent": p["contact_details"]["email"]="absent@example.test"
-    elif case=="partial_count": p["status"]="PARTIAL"; p["representatives"]=p["representatives"][:1]
-    elif case=="partial_reps": p["status"]="PARTIAL"; p["attending_count_stated"]=1
-    elif case=="confirmed_one": p["attending_count_stated"]=1
-    elif case=="rejected_reps": p["status"]="REJECTED"
-    elif case=="reason_without_rejected": p["rejection_reason"]=p["evidence"][0]["quote"]
-    elif case=="invented_reason": p=proposal(3); text=body(3); p["rejection_reason"]="fabricated"
-    elif case=="negative": p["attending_count_stated"]=-1
-    r=validate_analysis(p,text); assert not r.ok and "VALIDATION_FAILED" in r.reasons and r.errors
+    p=proposal(1)
+    text=body(1)
+    if case=="schema":
+        del p["status"]
+    elif case=="status_null":
+        p["status"]=None
+    elif case=="additional_status":
+        p["response_type"]="ADDITIONAL_INFO"
+    elif case=="quote":
+        p["evidence"][0]["quote"]="made up"
+    elif case=="status_evidence":
+        p["evidence"]=[]
+    elif case=="correction_evidence":
+        p["response_type"]="CORRECTION"
+    elif case=="invented_name":
+        p["representatives"][0]["first_name"]="Nonexistent"
+    elif case=="invented_position":
+        p["representatives"][0]["position"]="Context-only position"
+    elif case=="contact":
+        p["contact_details"]["name"]="Unknown Person"
+    elif case=="email":
+        p["representatives"][0]["email"]="bad"
+    elif case=="email_absent":
+        p["contact_details"]["email"]="absent@example.test"
+    elif case=="partial_count":
+        p["status"]="PARTIAL"
+        p["representatives"]=p["representatives"][:1]
+    elif case=="partial_reps":
+        p["status"]="PARTIAL"
+        p["attending_count_stated"]=1
+    elif case=="confirmed_one":
+        p["attending_count_stated"]=1
+    elif case=="rejected_reps":
+        p["status"]="REJECTED"
+    elif case=="reason_without_rejected":
+        p["rejection_reason"]=p["evidence"][0]["quote"]
+    elif case=="invented_reason":
+        p=proposal(3)
+        text=body(3)
+        p["rejection_reason"]="fabricated"
+    elif case=="negative":
+        p["attending_count_stated"]=-1
+    r=validate_analysis(p,text)
+    assert not r.ok and "VALIDATION_FAILED" in r.reasons and r.errors
 
 
 def test_missing_second_does_not_change_status():
-    p=proposal(2); p["missing_fields"]=[]; p["review_reasons"]=[]; p["needs_manual_review"]=False
-    r=validate_analysis(p,body(2)); assert r.ok and r.analysis["status"]=="CONFIRMED"
+    p=proposal(2)
+    p["missing_fields"]=[]
+    p["review_reasons"]=[]
+    p["needs_manual_review"]=False
+    r=validate_analysis(p,body(2))
+    assert r.ok and r.analysis["status"]=="CONFIRMED"
     assert r.analysis["missing_fields"]==["representative_2"] and r.reasons==("MISSING_REQUIRED_FIELD",)
 
 
 def test_missing_rejection_reason_not_flagged():
-    p=proposal(3); p["rejection_reason"]=None
+    p=proposal(3)
+    p["rejection_reason"]=None
     assert validate_analysis(p,body(3)).reasons==()
 
 
 def test_suspicious_flag_recomputed():
-    p=proposal(4); p["review_reasons"]=[]; p["needs_manual_review"]=False
+    p=proposal(4)
+    p["review_reasons"]=[]
+    p["needs_manual_review"]=False
     assert validate_analysis(p,body(4)).reasons==("SUSPICIOUS_INSTRUCTIONS",)
 
 
 def test_context_only_representative_position_rejected():
-    p=proposal(7); p["representatives"][0]["position"]="Head of Partnerships"
+    p=proposal(7)
+    p["representatives"][0]["position"]="Head of Partnerships"
     assert not validate_analysis(p,body(7)).ok
+
+
+@pytest.mark.parametrize("name, text, present", [
+    ("Ali", "Ali attends.", True),
+    ("Ali", "Alishov attends.", False),
+    ("Ali", "Vali attends.", False),
+    ("Иван", "Иван attends.", True),
+    ("Иван", "иван attends.", False),
+    ("Əli", "Əli, direktor.", True),
+    ("Əli", "Əliyev, direktor.", False),
+])
+def test_name_support_is_literal_and_not_a_partial_word(name, text, present):
+    from app.agent.validation import _name_occurs
+
+    assert _name_occurs(name, text) is present
+
+
+def test_representative_name_substring_is_rejected():
+    p = proposal(1)
+    name = p["representatives"][0]["first_name"]
+    p["representatives"][0]["first_name"] = name[:-1]
+    result = validate_analysis(p, body(1))
+    assert not result.ok
+    assert "representatives[0].first_name absent from body" in result.errors

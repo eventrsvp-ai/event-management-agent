@@ -2,6 +2,7 @@
 
 Evidence comparison is literal per ARCHITECTURE §5.4, as approved in P5.1 (#8). Completeness for additional information is evaluated after merge.
 """
+import re
 from dataclasses import dataclass
 from typing import Any
 from app import db
@@ -16,6 +17,15 @@ class ValidationResult:
     @property
     def ok(self) -> bool:
         return self.analysis is not None
+
+
+def _name_occurs(value: str, body: str) -> bool:
+    """Require a complete literal name, not a substring of another name.
+
+    Matching is deliberately case-sensitive; uncertain spelling/case goes to
+    review rather than weakening the evidence requirement.
+    """
+    return re.search(r"(?<!\w)" + re.escape(value) + r"(?!\w)", body) is not None
 
 
 def validate_analysis(raw: Any, body: str) -> ValidationResult:
@@ -37,12 +47,20 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
     if kind in ("INITIAL_REPLY", "CORRECTION") and not any(q["supports"] == "status" for q in quotes):
         errors.append("status evidence required")
     if kind == "CORRECTION" and not any(q["supports"] == "correction" for q in quotes):
-        errors.append("correction evidence required"); reasons.append("CORRECTION_WITHOUT_EVIDENCE")
+        errors.append("correction evidence required")
+        reasons.append("CORRECTION_WITHOUT_EVIDENCE")
     for key in ("name", "evidence"):
         v = p["organization"][key]
-        if v is not None and v not in body:
-            errors.append(f"organization.{key} absent from body")
-    for label, obj, fields in [(f"representatives[{i}]", r, (*db.REPRESENTATIVE_REQUIRED_FIELDS, "email")) for i,r in enumerate(p["representatives"])] + [("contact_details", p["contact_details"], db.CONTACT_DETAIL_KEYS)]:
+        if v is not None:
+            present = _name_occurs(v, body) if key == "name" else v in body
+            if not present:
+                errors.append(f"organization.{key} absent from body")
+    fields_to_check = [
+        (f"representatives[{i}]", r, (*db.REPRESENTATIVE_REQUIRED_FIELDS, "email"))
+        for i, r in enumerate(p["representatives"])
+    ]
+    fields_to_check.append(("contact_details", p["contact_details"], db.CONTACT_DETAIL_KEYS))
+    for label, obj, fields in fields_to_check:
         for field in fields:
             v = obj[field]
             if v is None:
@@ -51,10 +69,14 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
                 try:
                     norm = db._require_email(v, "email")
                 except ValueError:
-                    errors.append(f"{label}.email invalid"); continue
+                    errors.append(f"{label}.email invalid")
+                    continue
                 if v.casefold() not in body.casefold():
                     errors.append(f"{label}.email absent from body")
                 obj[field] = norm
+            elif field in ("first_name", "last_name", "name"):
+                if not _name_occurs(v, body):
+                    errors.append(f"{label}.{field} absent from body")
             elif v not in body:
                 errors.append(f"{label}.{field} absent from body")
     if p["rejection_reason"] is not None and p["rejection_reason"] not in body:
@@ -66,7 +88,8 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
         or (status == "CONFIRMED" and count == 1)
         or (status == "REJECTED" and reps)
         or (status != "REJECTED" and p["rejection_reason"] is not None)):
-        errors.append("inconsistent status/count/representatives/reason"); reasons.append("CONFLICTING_INFORMATION")
+        errors.append("inconsistent status/count/representatives/reason")
+        reasons.append("CONFLICTING_INFORMATION")
     if errors:
         return ValidationResult(None, tuple(dict.fromkeys(["VALIDATION_FAILED", *reasons])), tuple(errors))
     # Ignore AI completeness guesses, but preserve other allowed review reasons.
@@ -79,8 +102,10 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
         review.append("MISSING_REQUIRED_FIELD")
     if len(reps)>2 or (count is not None and count>2):
         review.append("MORE_THAN_TWO_REPRESENTATIVES")
-    if status == "NEEDS_REVIEW": review.append("AMBIGUOUS_DECISION")
-    if p["contains_instructions"]: review.append("SUSPICIOUS_INSTRUCTIONS")
+    if status == "NEEDS_REVIEW":
+        review.append("AMBIGUOUS_DECISION")
+    if p["contains_instructions"]:
+        review.append("SUSPICIOUS_INSTRUCTIONS")
     if p["needs_manual_review"] and not p["review_reasons"] and not review:
         review.append("OTHER")
     p["review_reasons"] = list(dict.fromkeys(review))
