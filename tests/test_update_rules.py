@@ -2,7 +2,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import pytest
-from app.update_rules import decide_update, identity
+from app.agent.updates import decide_update, identity
 
 DATA=Path(__file__).resolve().parents[1]/"data"/"demo"
 EXPECTED={r["provider_message_id"]:r for r in json.loads((DATA/"expected_results.json").read_text(encoding="utf-8"))}
