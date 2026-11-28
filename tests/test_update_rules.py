@@ -142,3 +142,52 @@ def test_blank_fields_can_be_filled_without_conflict(blank):
     merged, conflict = merge_fields({'position': 'Director'}, {'position': blank}, ('position',))
     assert merged == {'position': 'Director'}
     assert not conflict
+
+
+@pytest.mark.parametrize('flag, reasons, expected', [
+    (True, [], ('SUSPICIOUS_INSTRUCTIONS',)),
+    (True, ['SUSPICIOUS_INSTRUCTIONS'], ('SUSPICIOUS_INSTRUCTIONS',)),
+    (False, ['SUSPICIOUS_INSTRUCTIONS'], ('SUSPICIOUS_INSTRUCTIONS',)),
+    (True, ['OTHER'], ('OTHER', 'SUSPICIOUS_INSTRUCTIONS')),
+])
+@pytest.mark.parametrize('has_current', [True, False])
+def test_unrelated_suspicious_email_requires_review_without_version(flag, reasons, expected, has_current):
+    proposal = p(2)
+    proposal.update(response_type='UNRELATED', status=None,
+                    contains_instructions=flag, review_reasons=reasons)
+    old = current(2) if has_current else None
+    before = deepcopy(old)
+    original = deepcopy(proposal)
+    decision = run(proposal, old)
+    assert decision.action == 'needs_review'
+    assert decision.payload is None
+    assert decision.reasons == expected
+    assert old == before and proposal == original
+
+
+def test_same_instant_additional_info_with_missing_field_is_superseded():
+    old = current(2)
+    before = deepcopy(old)
+    decision = run(p(7), old, stamp='2026-11-02T06:00:00Z', previous=EARLY)
+    assert decision.action == 'superseded'
+    assert decision.payload is None and old == before
+    newer = run(p(7), old, stamp='2026-11-02T06:00:01Z', previous=EARLY)
+    assert newer.action == 'create_version'
+    assert newer.payload['representatives'] == current(7)['representatives']
+
+
+def test_same_instant_additional_info_conflict_goes_to_review():
+    proposal = p(7)
+    proposal['representatives'][0]['position'] = 'Changed'
+    old = current(2)
+    before = deepcopy(old)
+    decision = run(proposal, old, stamp='2026-11-02T06:00:00Z', previous=EARLY)
+    assert decision.action == 'needs_review'
+    assert decision.reasons == ('OUT_OF_ORDER_CONFLICT',)
+    assert decision.payload is None and old == before
+
+
+def test_same_instant_additional_info_without_change_is_superseded():
+    decision = run(p(7), current(7), stamp='2026-11-02T06:00:00Z', previous=EARLY)
+    assert decision.action == 'superseded'
+    assert decision.payload is None

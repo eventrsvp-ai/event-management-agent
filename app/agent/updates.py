@@ -140,7 +140,13 @@ def decide_update(
     incoming_time = _instant(received_at)
     kind, status = p['response_type'], p['status']
     if kind == 'UNRELATED':
-        return UpdateDecision('no_change', reasons=tuple(p['review_reasons']))
+        # Rule 9 prohibits a response change. An independent suspicious-content
+        # review flag (§5.4 rule 7) must still reach the email review queue.
+        reasons = list(p['review_reasons'])
+        if p['contains_instructions'] or 'SUSPICIOUS_INSTRUCTIONS' in reasons:
+            reasons.append('SUSPICIOUS_INSTRUCTIONS')
+            return UpdateDecision('needs_review', reasons=tuple(unique(reasons)))
+        return UpdateDecision('no_change', reasons=tuple(reasons))
     if kind == 'CORRECTION' and not any(
         q['supports'] == 'correction' and q['quote'] for q in p['evidence']
     ):
@@ -198,6 +204,9 @@ def decide_update(
     if conflict:
         return _review('OUT_OF_ORDER_CONFLICT' if old_or_equal else 'CONFLICTING_INFORMATION')
     if old_or_equal:
+        # Rule 8 permits fill-only-empty for strictly newer ADDITIONAL_INFO.
+        # Equal instants (even with different offsets) remain conservative:
+        # conflicts were routed to review above; no automatic version here.
         return UpdateDecision('superseded')
     missing, computed = completeness(state)
     review = [
