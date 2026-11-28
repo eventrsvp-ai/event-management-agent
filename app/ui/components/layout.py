@@ -12,8 +12,8 @@ import re
 import streamlit as st
 
 # Characters with a meaning in Streamlit Markdown (links, images, emphasis, code, headings,
-# lists, tables, HTML, LaTeX, :emoji:/:material/icon: shortcodes)
-_MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|~<>$:])")
+# lists, tables, HTML, HTML entities, LaTeX, :emoji:/:material/icon: shortcodes)
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]()#+\-.!|~<>$:&])")
 # Invisible U+2060 WORD JOINER: breaks GFM autolinks (http://, www., user@host) and
 # :shortcodes:, which Streamlit still recognises in backslash-escaped text
 WORD_JOINER = "\u2060"
