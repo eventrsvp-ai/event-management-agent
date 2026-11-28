@@ -1,0 +1,152 @@
+# Dizayn sistemi — Tədbir İdarəetmə Agenti (Streamlit UI)
+
+Son yenilənmə: 2026-11-28. Əhatə: Sprint 1 frontend təməli.
+Mənbə fayllar: [`.streamlit/config.toml`](../.streamlit/config.toml) (tema) və
+[`app/ui/components/layout.py`](../app/ui/components/layout.py) (komponentlər).
+
+Bu sənəd interfeysin vahid görünməsi üçün qaydaları təsvir edir. Yeni səhifə və ya komponent
+əlavə edərkən əvvəlcə burada uyğun element axtarın; yoxdursa, onu `layout.py`-a əlavə edin və
+bu sənədi yeniləyin.
+
+## 1. Prinsiplər
+
+1. **Yalnız native Streamlit elementləri.** Xüsusi HTML/CSS yazılmır (`unsafe_allow_html`
+   istifadə edilmir). Bu, responsiv davranışı və təhlükəsizliyi qoruyur.
+2. **Bir mənbə.** Rənglər və şrift yalnız `config.toml`-da, komponentlər yalnız `layout.py`-da
+   təyin olunur. Səhifələr rəng kodu yazmır.
+3. **Doğru məlumat.** İnterfeys yalnız API-nin real cavabını göstərir; saxta emal nəticəsi
+   göstərilmir (bax: `tests/test_ui.py::test_no_fake_processing_results_are_shown`).
+4. **Azərbaycan dili.** İstifadəçiyə görünən bütün mətnlər azərbaycan dilindədir.
+5. **E-poçt məzmunu etibarsızdır.** Məktub mətni həmişə `st.text` ilə adi mətn kimi göstərilir,
+   heç vaxt markdown kimi render edilmir.
+
+## 2. Rənglər
+
+| Token | Dəyər | İstifadə |
+|-------|-------|----------|
+| `primaryColor` | `#1F6FB2` | Əsas vurğu: linklər, aktiv naviqasiya, düymələr, başlıq xətti |
+| `backgroundColor` | `#FFFFFF` | Səhifə fonu |
+| `secondaryBackgroundColor` | `#F1F5F9` | Kartlar, cədvəl başlıqları, sidebar |
+| `textColor` | `#1B2430` | Əsas mətn |
+
+Kontrast (WCAG 2.1, hesablanmış):
+
+| Cüt | Nisbət | Nəticə |
+|-----|--------|--------|
+| `#1B2430` mətn / `#FFFFFF` fon | 15.65 : 1 | AAA |
+| `#1B2430` mətn / `#F1F5F9` fon | 14.29 : 1 | AAA |
+| `#1F6FB2` link / `#FFFFFF` fon | 5.28 : 1 | AA |
+| `#1F6FB2` link / `#F1F5F9` fon | 4.82 : 1 | AA |
+
+Tema yalnız açıq rejimdədir (`base = "light"`).
+
+## 3. Tipoqrafiya
+
+- Şrift: sistem `sans-serif` (əlavə şrift yüklənmir, oflayn işləyir).
+- Ölçülər Streamlit-in standart iyerarxiyasından gəlir:
+
+| Element | Komponent | Harada |
+|---------|-----------|--------|
+| Səhifə adı (yalnız Ana səhifə) | `st.title` | `home.py` |
+| Bölmə səhifəsinin başlığı | `page_header()` → `st.header(divider="blue")` | digər səhifələr |
+| Alt bölmə | `st.subheader` | səhifə daxilində |
+| İzah və qeydlər | `st.caption` | cədvəl altı, kiçik izahlar |
+
+## 4. Status nişanları
+
+Mərhələ/imkan vəziyyətini göstərmək üçün yalnız bu üç sabit istifadə olunur (`st.badge`):
+
+| Sabit | Mətn | Rəng | Mənası |
+|-------|------|------|--------|
+| `STATUS_READY` | Hazırdır | `green` | Funksiya hazırdır və test olunub |
+| `STATUS_WAITING` | Qəbulu gözləyir | `orange` | Hazırdır, layihə sahibinin qəbulunu gözləyir |
+| `STATUS_NOT_READY` | Hələ hazır deyil | `gray` | Növbəti mərhələlərdə hazırlanacaq |
+
+İcazə verilən nişan rəngləri `BADGE_COLORS` sabitindədir: `green`, `orange`, `gray`, `blue`,
+`red`. Yeni rəng əlavə etmək üçün əvvəlcə bu sənəd yenilənir.
+
+> Təşkilatların **iştirak statusları** (təsdiq, imtina, qismən, yoxlama tələb olunur) üçün
+> rənglər bu mərhələdə təyin edilmir — onlar Phase 7-də (Dashboard) razılaşdırılacaq.
+
+## 5. Komponentlər (`app/ui/components/layout.py`)
+
+| Funksiya | Nə göstərir | Nə vaxt istifadə olunur |
+|----------|-------------|--------------------------|
+| `page_header(title, subtitle)` | Mavi xəttli başlıq + qısa izah | Ana səhifədən başqa hər səhifənin əvvəlində |
+| `info_card(title, text, status)` | Çərçivəli kart, istəyə görə status nişanı ilə | Addımlar, imkanlar, qısa bloklar |
+| `status_badge(status)` | Rəngli nişan | Yalnız §4-dəki sabitlərlə |
+| `show_api_error(message)` | Qırmızı xəta bloku (`cloud_off` ikonu) | API cavab vermədikdə və ya xəta qaytardıqda |
+| `synthetic_data_note()` | Mavi məlumat bloku | Demo məlumat göstərilən səhifələrdə |
+| `empty_state(message)` | Mavi məlumat bloku (`inbox` ikonu) | API uğurlu cavab verib, amma siyahı boşdursa |
+| `app_footer()` | Ayırıcı xətt + layihə və mühit haqqında qeyd | Avtomatik — `app/main.py` hər səhifədə bir dəfə çağırır |
+
+### Vəziyyətlər (states)
+
+Məlumat göstərən hər səhifə üç vəziyyəti ayrıca idarə etməlidir:
+
+```
+API cavabı
+   │
+   ├── xəta (ok = False) ──► show_api_error(result.error)
+   │
+   └── uğurlu
+         ├── siyahı boşdur ──► empty_state("...")
+         └── məlumat var   ──► cədvəl / kartlar / expander
+```
+
+## 6. Səhifə şablonu
+
+```python
+import streamlit as st
+
+from app.ui import api_client
+from app.ui.components.layout import empty_state, page_header, show_api_error
+
+page_header("Başlıq", "Bir cümləlik izah.")
+
+result = api_client.some_endpoint()
+if not result.ok:
+    show_api_error(result.error)
+elif not result.data["items"]:
+    empty_state("Hələ məlumat yoxdur.")
+else:
+    ...  # məlumatı göstər
+```
+
+Yeni səhifə `app/main.py`-dakı `st.navigation` siyahısına əlavə edilir və `PAGE_*` sabiti
+`layout.py`-da təyin olunur. Səhifələr verilənlər bazasına və analizatora birbaşa müraciət
+etmir — yalnız `app/ui/api_client.py` vasitəsilə (test: `test_ui_pages_use_only_the_api_client`).
+
+## 7. Responsiv qaydalar
+
+- `st.set_page_config(layout="wide")` — geniş ekranda bütün en istifadə olunur.
+- `st.columns` dar ekranda (təxminən 640 px-dən az) avtomatik alt-alta düzülür; bir sırada
+  4-dən çox sütun istifadə etməyin.
+- Linklər `st.container(horizontal=True, wrap=True)` daxilində yerləşdirilir ki, sığmayanda
+  növbəti sətrə keçsin.
+- Cədvəllər `st.dataframe(..., width="stretch")` ilə; dar ekranda cədvəl öz daxilində üfüqi
+  sürüşdürülür.
+- Yoxlama ölçüləri: desktop 1366 px, mobil 375 px.
+
+## 8. İkonlar
+
+Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
+
+| İkon | Harada |
+|------|--------|
+| `home` | Ana səhifə |
+| `apartment` | Təşkilatlar |
+| `mail` | Demo e-poçtlar, tətbiq ikonu |
+| `info` | Sistem haqqında, məlumat qeydləri |
+| `check_circle` | Uğurlu vəziyyət |
+| `cloud_off` | API xətası |
+| `inbox` | Boş siyahı |
+
+## 9. Yoxlama siyahısı (yeni UI dəyişikliyi üçün)
+
+- [ ] Rəng kodu səhifədə yazılmayıb; yalnız `config.toml` və §4 sabitləri
+- [ ] Xəta, boş və məlumat vəziyyətləri ayrıca idarə olunur
+- [ ] Mətnlər azərbaycan dilindədir
+- [ ] E-poçt mətni `st.text` ilə göstərilir
+- [ ] 375 px enində üfüqi daşma yoxdur
+- [ ] `tests/test_ui.py` və `tests/test_design_system.py` keçir
