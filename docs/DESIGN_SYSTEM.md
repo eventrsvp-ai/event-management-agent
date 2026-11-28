@@ -51,6 +51,7 @@ Tema yalnız açıq rejimdədir (`base = "light"`).
 | Bölmə səhifəsinin başlığı | `page_header()` → `st.header(divider="blue")` | digər səhifələr |
 | Alt bölmə | `st.subheader` | səhifə daxilində |
 | İzah və qeydlər | `st.caption` | cədvəl altı, kiçik izahlar |
+| Rəqəm göstəriciləri | `st.metric(..., icon=..., border=True)` | statistika sırası (həmişə ikon və çərçivə ilə) |
 
 ## 4. Status nişanları
 
@@ -73,7 +74,8 @@ Mərhələ/imkan vəziyyətini göstərmək üçün yalnız bu üç sabit istifa
 | Funksiya | Nə göstərir | Nə vaxt istifadə olunur |
 |----------|-------------|--------------------------|
 | `page_header(title, subtitle)` | Mavi xəttli başlıq + qısa izah | Ana səhifədən başqa hər səhifənin əvvəlində |
-| `info_card(title, text, status)` | Çərçivəli kart, istəyə görə status nişanı ilə | Addımlar, imkanlar, qısa bloklar |
+| `info_card(title, text, status, icon)` | Çərçivəli kart, istəyə görə ikon və status nişanı ilə | Addımlar, imkanlar, qısa bloklar |
+| `tech_badges(names)` | Sətirə sığmayanda alt sətrə keçən mavi nişanlar | Texnologiyalar, teqlər (Ana səhifə) |
 | `status_badge(status)` | Rəngli nişan | Yalnız §4-dəki sabitlərlə |
 | `show_api_error(message)` | Qırmızı xəta bloku (`cloud_off` ikonu) | API cavab vermədikdə və ya xəta qaytardıqda |
 | `synthetic_data_note()` | Mavi məlumat bloku | Demo məlumat göstərilən səhifələrdə |
@@ -140,7 +142,10 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 | `info` | Sistem haqqında, məlumat qeydləri |
 | `check_circle` | Uğurlu vəziyyət |
 | `cloud_off` | API xətası |
-| `inbox` | Boş siyahı |
+| `inbox` | Boş siyahı, "Məktubun qəbulu" addımı |
+| `dns`, `database`, `smart_toy` | Sistem vəziyyəti: API, verilənlər bazası, OpenAI |
+| `psychology`, `fact_check`, `table_chart` | "Necə işləyir" addımları |
+| `translate`, `alternate_email` | Dil və domen göstəriciləri |
 
 ## 9. Yoxlama siyahısı (yeni UI dəyişikliyi üçün)
 
