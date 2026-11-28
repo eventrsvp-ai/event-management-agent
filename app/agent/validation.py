@@ -5,6 +5,7 @@ Evidence comparison is literal per ARCHITECTURE §5.4, as approved in P5.1 (#8).
 import re
 from dataclasses import dataclass
 from typing import Any
+from unicodedata import category
 from app import db
 
 
@@ -48,13 +49,61 @@ def _email_occurs(value: str, body: str) -> bool:
                for match in _EMAIL_TOKEN.finditer(body))
 
 
-# Recognize the quoted-reply markers already described in the analyzer prompt.
-# This deliberately conservative policy is proposed for Project Lead review.
-_QUOTED_HEADER = re.compile(
-    r"^\s*(?:On\s+.+\s+wrote:\s*$|From:|От:|"
-    r"-{2,}\s*Original Message\s*-{2,}\s*$)",
-    re.IGNORECASE,
-)
+# Recognize known reply separators without overlapping regex quantifiers.
+# Classification may ignore formatting characters; evidence itself stays verbatim.
+_RUSSIAN_WEEKDAYS = frozenset({"пн", "вт", "ср", "чт", "пт", "сб", "вс"})
+
+
+def _marker_text(line: str) -> str:
+    """Remove invisible format controls only from the marker-detection view."""
+    return "".join(char for char in line if category(char) != "Cf").strip()
+
+
+def _is_quoted_header(marker: str) -> bool:
+    """Recognize common EN/AZ/RU reply headers in linear time per line.
+
+    This is deliberately conservative, not a general email-header parser.
+    Unknown formats are not inferred; inline replies after a known history
+    header remain excluded. No original text is rewritten.
+    """
+    folded = marker.casefold().replace("i\u0307", "i")
+    if folded.startswith(("from:", "от:", "kimdən:")):
+        return True
+    if folded.startswith("--") and folded.endswith("--"):
+        if folded.strip("-").strip() == "original message":
+            return True
+
+    words = folded.split()
+    if not words:
+        return False
+    if len(words) >= 3 and words[0] == "on" and words[-1] == "wrote:":
+        return True
+    if len(words) >= 3 and "tarixində" in words[:-1] and words[-1] in {"yazdı:", "yazdi:"}:
+        return True
+    if len(words) >= 2 and words[-1] in {"пишет:", "писал:", "писала:"}:
+        return True
+
+    # Russian date-style Gmail header, e.g. weekday, date/time, sender <email>:
+    weekday, comma, remainder = folded.partition(",")
+    if not comma or weekday.rstrip(".").strip() not in _RUSSIAN_WEEKDAYS:
+        return False
+    if not remainder.endswith(">:"):
+        return False
+    prefix, angle, address = remainder.rpartition("<")
+    if not angle or address.count("@") != 1:
+        return False
+    date, comma, sender = prefix.strip().partition(",")
+    if not comma or not sender.strip():
+        return False
+    # Require a numeric day, year and time; avoid mistaking a normal weekday
+    # sentence or a bare sender address for a reply separator.
+    date_words = date.split()
+    return (
+        len(date_words) >= 4
+        and date_words[0].isdigit()
+        and any(len(word) == 4 and word.isdigit() for word in date_words[1:])
+        and any(":" in word and word.replace(":", "").isdigit() for word in date_words[1:])
+    )
 
 
 def _new_reply_segments(body: str) -> tuple[str, ...]:
@@ -67,9 +116,10 @@ def _new_reply_segments(body: str) -> tuple[str, ...]:
     segments = []
     lines = []
     for line in body.splitlines(keepends=True):
-        if _QUOTED_HEADER.match(line.rstrip("\r\n")):
+        marker = _marker_text(line)
+        if _is_quoted_header(marker):
             break
-        if line.lstrip().startswith(">"):
+        if marker.startswith(">"):
             if lines:
                 segments.append("".join(lines))
                 lines = []

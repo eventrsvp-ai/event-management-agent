@@ -222,3 +222,84 @@ def test_complete_plus_address_is_accepted_and_normalized():
     result = validate_analysis(p, body(1) + "\n<ALI+TEAM@EXAMPLE.TEST>")
     assert result.ok, result.errors
     assert result.analysis["contact_details"]["email"] == "ali+team@example.test"
+
+
+@pytest.mark.parametrize("header", [
+    "27 noyabr 2026 tarixində X <x@y.test> yazdı:",
+    "27 NOYABR 2026 TARİXİNDƏ X <x@y.test> YAZDI:",
+    "X пишет:",
+    "X писал:",
+    "X писала:",
+    "чт, 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
+    "Пт., 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
+    "Kimdən: x@y.test",
+    "\u200bOn Monday, Alice wrote:",
+    "\ufeffОт: x@y.test",
+])
+def test_multilingual_history_cannot_support_old_correction(header):
+    r = validate_analysis(proposal(9), "Thanks.\n" + header + "\n" + body(9))
+    assert not r.ok
+    assert "VALIDATION_FAILED" in r.reasons
+    assert r.analysis is None
+
+
+@pytest.mark.parametrize("header", [
+    "27 noyabr 2026 tarixində X <x@y.test> yazdı:",
+    "X пишет:",
+    "чт, 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
+])
+def test_current_correction_survives_multilingual_history(header):
+    text = body(9) + "\n\n" + header + "\n" + body(8)
+    r = validate_analysis(proposal(9), text)
+    assert r.ok, r.errors
+    assert r.analysis["evidence"] == proposal(9)["evidence"]
+
+
+@pytest.mark.parametrize("prefix", ["\u200b", "\ufeff", "\u200e", " \u2060\t"])
+def test_invisible_format_controls_cannot_hide_quote_marker(prefix):
+    text = "Thanks.\n" + "\n".join(prefix + "> " + line for line in body(9).splitlines())
+    r = validate_analysis(proposal(9), text)
+    assert not r.ok
+    assert "VALIDATION_FAILED" in r.reasons
+
+
+def test_marker_detection_keeps_original_evidence_and_segment_boundaries():
+    from app.agent.validation import _new_reply_segments
+
+    text = "first\u200b\r\n\u200b> old\r\nsecond"
+    assert _new_reply_segments(text) == ("first\u200b\r\n", "second")
+
+
+@pytest.mark.parametrize("line", [
+    "On the agenda today: welcome and registration",
+    "Müəllif yazdı: iştirak təsdiqlənir.",
+    "чт, встреча в 10:00",
+    "Contact X <x@y.test>:",
+    "On " + "x" * 400 + " without a reply marker",
+])
+def test_ordinary_lines_are_not_reply_headers(line):
+    from app.agent.validation import _new_reply_segments
+
+    text = line + "\n" + body(9)
+    assert _new_reply_segments(text) == (text,)
+    assert validate_analysis(proposal(9), text).ok
+
+
+@pytest.mark.parametrize("line", [
+    "On" + " " * 20_000,
+    " " * 20_000,
+    "-" * 20_000,
+    "On " + "a " * 9_998 + "!",
+])
+def test_long_non_header_validation_is_fast(line):
+    from time import perf_counter
+
+    p = proposal(9)
+    # Warm imports and schema validation outside the timed section.
+    validate_analysis(p, "warmup")
+    start = perf_counter()
+    r = validate_analysis(p, line)
+    elapsed = perf_counter() - start
+    assert not r.ok
+    assert "VALIDATION_FAILED" in r.reasons
+    assert elapsed < 0.1, f"Validation took {elapsed:.4f}s"
