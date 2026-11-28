@@ -61,7 +61,7 @@ def ui_with_malicious_email(monkeypatch):
 # ---------------------------------------------------------------- plain_text unit tests
 
 @pytest.mark.parametrize("raw", [MALICIOUS_SUBJECT, MALICIOUS_SENDER, MALICIOUS_THREAD,
-                                 "**b** _i_ `c` # h $x$ <b> :smile: mailto:x@y.test"])
+                                 "**b** _i_ `c` # h $x$ <b> :smile: mailto:x@y.test &copy;"])
 def test_plain_text_makes_markdown_inert_but_keeps_visible_text(raw):
     escaped = plain_text(raw)
     _assert_inert(escaped)
@@ -71,6 +71,11 @@ def test_plain_text_makes_markdown_inert_but_keeps_visible_text(raw):
 def test_plain_text_escapes_links_and_images():
     assert plain_text("[x](u)") == r"\[x\]\(u\)"
     assert plain_text("![i](u)") == r"\!\[i\]\(u\)"
+
+
+def test_plain_text_escapes_html_entities():
+    assert plain_text("&copy; &#169; AT&T") == r"\&copy; \&\#169; AT\&T"
+    assert _visible(plain_text("&copy; &#169;")) == "&copy; &#169;"
 
 
 def test_plain_text_keeps_letters_and_collapses_newlines():
