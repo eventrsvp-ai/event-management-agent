@@ -18,7 +18,9 @@ bu sənədi yeniləyin.
    göstərilmir (bax: `tests/test_ui.py::test_no_fake_processing_results_are_shown`).
 4. **Azərbaycan dili.** İstifadəçiyə görünən bütün mətnlər azərbaycan dilindədir.
 5. **E-poçt məzmunu etibarsızdır.** Məktub mətni həmişə `st.text` ilə adi mətn kimi göstərilir,
-   heç vaxt markdown kimi render edilmir.
+   heç vaxt markdown kimi render edilmir. Markdown render edən yerlərdə (`st.markdown`,
+   `st.expander` başlığı və digər widget label-ları) e-poçtdan gələn hər sahə (mövzu, göndərən,
+   yazışma ID-si) `plain_text()` ilə qorunur — link, şəkil, format və ikon yaranmır.
 
 ## 2. Rənglər
 
@@ -79,6 +81,7 @@ Mərhələ/imkan vəziyyətini göstərmək üçün yalnız bu üç sabit istifa
 | `status_badge(status)` | Rəngli nişan | Yalnız §4-dəki sabitlərlə |
 | `show_api_error(message)` | Qırmızı xəta bloku (`cloud_off` ikonu) | API cavab vermədikdə və ya xəta qaytardıqda |
 | `synthetic_data_note()` | Mavi məlumat bloku | Demo məlumat göstərilən səhifələrdə |
+| `plain_text(value)` | Markdown simvollarını escape edir, sətir keçidlərini boşluğa çevirir | E-poçtdan gələn mətn Markdown render edən elementə (`st.markdown`, label) yazılanda — **həmişə** |
 | `empty_state(message)` | Mavi məlumat bloku (`inbox` ikonu) | API uğurlu cavab verib, amma siyahı boşdursa |
 | `app_footer()` | Ayırıcı xətt + layihə və mühit haqqında qeyd | Avtomatik — `app/main.py` hər səhifədə bir dəfə çağırır |
 
@@ -152,6 +155,6 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 - [ ] Rəng kodu səhifədə yazılmayıb; yalnız `config.toml` və §4 sabitləri
 - [ ] Xəta, boş və məlumat vəziyyətləri ayrıca idarə olunur
 - [ ] Mətnlər azərbaycan dilindədir
-- [ ] E-poçt mətni `st.text` ilə göstərilir
+- [ ] E-poçt mətni `st.text` ilə göstərilir; mövzu, göndərən və digər xarici sahələr `plain_text()` ilə
 - [ ] 375 px enində üfüqi daşma yoxdur
 - [ ] `tests/test_ui.py` və `tests/test_design_system.py` keçir
