@@ -1,7 +1,6 @@
 """P5.7: pure business validation; no DB writes, API calls or fixture reads.
 
-Evidence comparison is literal per ARCHITECTURE §5.4, pending any P5.1
-clarification. Completeness for additional information is evaluated after merge.
+Evidence comparison is literal per ARCHITECTURE §5.4, as approved in P5.1 (#8). Completeness for additional information is evaluated after merge.
 """
 from dataclasses import dataclass
 from typing import Any

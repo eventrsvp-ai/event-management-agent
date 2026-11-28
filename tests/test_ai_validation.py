@@ -2,7 +2,7 @@ from copy import deepcopy
 import json
 from pathlib import Path
 import pytest
-from app.ai_validation import validate_analysis
+from app.agent.validation import validate_analysis
 
 DATA=Path(__file__).resolve().parents[1]/"data"/"demo"
 EMAILS={r["provider_message_id"]:r for r in json.loads((DATA/"emails.json").read_text(encoding="utf-8"))}
