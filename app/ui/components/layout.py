@@ -37,12 +37,21 @@ def status_badge(status: tuple[str, str]) -> None:
     st.badge(label, color=color)
 
 
-def info_card(title: str, text: str, status: tuple[str, str] | None = None) -> None:
+def info_card(title: str, text: str, status: tuple[str, str] | None = None,
+              icon: str | None = None) -> None:
     with st.container(border=True):
-        st.markdown(f"**{title}**")
+        st.markdown(f"{icon} **{title}**" if icon else f"**{title}**")
         st.write(text)
         if status is not None:
             status_badge(status)
+
+
+def tech_badges(names: list[str]) -> None:
+    """A wrapping row of neutral badges (technologies, tags)."""
+    row = st.container(horizontal=True, wrap=True)
+    with row:
+        for name in names:
+            st.badge(name, color="blue")
 
 
 def show_api_error(message: str) -> None:
