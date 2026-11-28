@@ -80,7 +80,9 @@ def _is_quoted_header(marker: str) -> bool:
         return True
     if len(words) >= 3 and "tarixində" in words[:-1] and words[-1] in {"yazdı:", "yazdi:"}:
         return True
-    if len(words) >= 2 and words[-1] in {"пишет:", "писал:", "писала:"}:
+    if len(words) >= 2 and words[-1] in {
+        "пишет:", "писал:", "писала:", "написал(а):", "написал:", "написала:",
+    }:
         return True
 
     # Russian date-style Gmail header, e.g. weekday, date/time, sender <email>:

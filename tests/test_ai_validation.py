@@ -230,6 +230,9 @@ def test_complete_plus_address_is_accepted_and_normalized():
     "X пишет:",
     "X писал:",
     "X писала:",
+    "X написал(а):",
+    "X написал:",
+    "X написала:",
     "чт, 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
     "Пт., 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
     "Kimdən: x@y.test",
@@ -246,6 +249,9 @@ def test_multilingual_history_cannot_support_old_correction(header):
 @pytest.mark.parametrize("header", [
     "27 noyabr 2026 tarixində X <x@y.test> yazdı:",
     "X пишет:",
+    "X написал(а):",
+    "X написал:",
+    "X написала:",
     "чт, 27 нояб. 2026 г. в 10:00, X <x@y.test>:",
 ])
 def test_current_correction_survives_multilingual_history(header):
