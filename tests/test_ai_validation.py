@@ -126,3 +126,58 @@ def test_representative_name_substring_is_rejected():
     result = validate_analysis(p, body(1))
     assert not result.ok
     assert "representatives[0].first_name absent from body" in result.errors
+
+
+@pytest.mark.parametrize("header", [
+    "On Monday, Alice wrote:",
+    "From: alice@example.test",
+    "От: alice@example.test",
+    "-----Original Message-----",
+])
+def test_old_correction_after_history_header_is_rejected(header):
+    text = "Thanks, see below.\n\n" + header + "\n" + body(9)
+    r = validate_analysis(proposal(9), text)
+    assert not r.ok
+    assert "VALIDATION_FAILED" in r.reasons
+    assert r.analysis is None
+
+
+def test_old_correction_in_quote_lines_is_rejected():
+    text = "Thanks, see below.\n" + "\n".join("> " + line for line in body(9).splitlines())
+    r = validate_analysis(proposal(9), text)
+    assert not r.ok
+    assert "VALIDATION_FAILED" in r.reasons
+    assert r.analysis is None
+
+
+def test_current_correction_with_quoted_history_passes():
+    text = body(9) + "\n\nOn Monday, Alice wrote:\n" + body(8)
+    r = validate_analysis(proposal(9), text)
+    assert r.ok, r.errors
+    assert r.analysis["status"] == "PARTIAL"
+    assert r.analysis["evidence"] == proposal(9)["evidence"]
+
+
+def test_current_evidence_with_quoted_old_representative_is_rejected():
+    text = body(9).replace("proqram meneceri", "direktor")
+    p = proposal(9)
+    p["evidence"] = [q for q in p["evidence"] if q["supports"] != "representative"]
+    text += "\n> proqram meneceri"
+    r = validate_analysis(p, text)
+    assert not r.ok
+    assert "representatives[0].position absent from body" in r.errors
+
+
+def test_removed_quote_lines_do_not_manufacture_contiguous_evidence():
+    from app.agent.validation import _new_reply_segments
+
+    segments = _new_reply_segments("first\n> old text\nsecond")
+    assert segments == ("first\n", "second")
+    assert not any("first\nsecond" in segment for segment in segments)
+
+
+def test_literal_evidence_keeps_original_line_endings():
+    from app.agent.validation import _new_reply_segments
+
+    text = "first\r\nsecond\r\n> old\r\nlast"
+    assert _new_reply_segments(text) == ("first\r\nsecond\r\n", "last")

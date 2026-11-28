@@ -28,6 +28,38 @@ def _name_occurs(value: str, body: str) -> bool:
     return re.search(r"(?<!\w)" + re.escape(value) + r"(?!\w)", body) is not None
 
 
+# Recognize the quoted-reply markers already described in the analyzer prompt.
+# This deliberately conservative policy is proposed for Project Lead review.
+_QUOTED_HEADER = re.compile(
+    r"^\s*(?:On\s+.+\s+wrote:\s*$|From:|От:|"
+    r"-{2,}\s*Original Message\s*-{2,}\s*$)",
+    re.IGNORECASE,
+)
+
+
+def _new_reply_segments(body: str) -> tuple[str, ...]:
+    """Return contiguous verbatim spans, excluding recognizable quoted history.
+
+    Never join across removed lines: that could manufacture a new evidence quote.
+    The original email remains unchanged for storage and fingerprinting. Unknown
+    mail-client formats and inline replies after a history header are not inferred.
+    """
+    segments = []
+    lines = []
+    for line in body.splitlines(keepends=True):
+        if _QUOTED_HEADER.match(line.rstrip("\r\n")):
+            break
+        if line.lstrip().startswith(">"):
+            if lines:
+                segments.append("".join(lines))
+                lines = []
+        else:
+            lines.append(line)
+    if lines:
+        segments.append("".join(lines))
+    return tuple(segments)
+
+
 def validate_analysis(raw: Any, body: str) -> ValidationResult:
     # Reuse the approved schema and null normalization from Phase 4.
     from app.analyzer import validate_structure, _empty_strings_to_none
@@ -38,12 +70,20 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
     errors, reasons = [], []
     if not isinstance(body, str):
         return ValidationResult(None, ("VALIDATION_FAILED",), ("body must be text",))
+    segments = _new_reply_segments(body)
+
+    def occurs(value: str) -> bool:
+        return any(value in segment for segment in segments)
+
+    def name_occurs(value: str) -> bool:
+        return any(_name_occurs(value, segment) for segment in segments)
+
     kind, status = p["response_type"], p["status"]
     if (kind in ("INITIAL_REPLY", "CORRECTION")) != (status is not None):
         errors.append("response_type/status mismatch")
     quotes = p["evidence"]
-    if any(not q["quote"] or not q["quote"].strip() or q["quote"] not in body for q in quotes):
-        errors.append("evidence quote absent from body")
+    if any(not q["quote"] or not q["quote"].strip() or not occurs(q["quote"]) for q in quotes):
+        errors.append("evidence quote absent from body or supported only by quoted history")
     if kind in ("INITIAL_REPLY", "CORRECTION") and not any(q["supports"] == "status" for q in quotes):
         errors.append("status evidence required")
     if kind == "CORRECTION" and not any(q["supports"] == "correction" for q in quotes):
@@ -52,7 +92,7 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
     for key in ("name", "evidence"):
         v = p["organization"][key]
         if v is not None:
-            present = _name_occurs(v, body) if key == "name" else v in body
+            present = name_occurs(v) if key == "name" else occurs(v)
             if not present:
                 errors.append(f"organization.{key} absent from body")
     fields_to_check = [
@@ -71,15 +111,15 @@ def validate_analysis(raw: Any, body: str) -> ValidationResult:
                 except ValueError:
                     errors.append(f"{label}.email invalid")
                     continue
-                if v.casefold() not in body.casefold():
+                if not any(v.casefold() in segment.casefold() for segment in segments):
                     errors.append(f"{label}.email absent from body")
                 obj[field] = norm
             elif field in ("first_name", "last_name", "name"):
-                if not _name_occurs(v, body):
+                if not name_occurs(v):
                     errors.append(f"{label}.{field} absent from body")
-            elif v not in body:
+            elif not occurs(v):
                 errors.append(f"{label}.{field} absent from body")
-    if p["rejection_reason"] is not None and p["rejection_reason"] not in body:
+    if p["rejection_reason"] is not None and not occurs(p["rejection_reason"]):
         errors.append("rejection_reason absent from body")
     count, reps = p["attending_count_stated"], p["representatives"]
     if count is not None and count < 0:
