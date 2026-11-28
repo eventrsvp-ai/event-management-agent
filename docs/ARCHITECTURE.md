@@ -2,7 +2,8 @@
 
 Phase 0 document, approved 2026-11-25; updated with the approved Phase 3
 (D10) and Phase 4 (D11) decisions and the Sprint 1 API/frontend foundation
-(D12). Implementation status:
+(D12). Phase 5 workflow design proposal (P5.1, pending Project Lead approval):
+[PHASE_5_WORKFLOW_DESIGN.md](PHASE_5_WORKFLOW_DESIGN.md). Implementation status:
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 Scope: **one event**, many invited organizations, two expected
@@ -43,7 +44,7 @@ rules below, writes to the database.
 |---|---------|----------------|--------|--------|
 | 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented (Phase 4, awaiting acceptance; not live-verified) |
 | 2 | Backend API | HTTP access for the UI and clients; never silently applies business updates | `app/api/` | Implemented (Sprint 1 foundation) |
-| 3 | Email processing workflow | Ingestion, duplicates, §5.4 validation, matching, update rules | `app/agent.py` (planned) | **Not implemented** (Phase 5) |
+| 3 | Email processing workflow | Ingestion, duplicates, §5.4 validation, matching, update rules | `app/agent/` package (proposed) | **Not implemented** (Phase 5) |
 | 4 | Database persistence | Schema, append-only history, data-access helpers | `app/db.py` | Implemented (Phase 3) |
 | 5 | Google Drive / Sheets sync | One current row per organization in a Sheet stored in a designated Drive folder | `app/sheets.py` (planned) | **Not implemented** (Phase 6) |
 | 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to the API only | `app/main.py`, `app/ui/` | Home page and navigation implemented; full dashboard and manual review are Phase 7 |
@@ -556,8 +557,13 @@ app/
   bootstrap.py     idempotent schema + organization import     (Sprint 1)
   api/             FastAPI app, dependencies, routes, schemas  (Sprint 1)
   ui/              api_client, layout components, 4 pages     (Sprint 1)
-  agent.py         processing workflow                         (Phase 5 — planned)
-  sheets.py        Google Sheets sync                          (Phase 6 — planned)
+  agent/           processing workflow package                 (Phase 5 — planned)
+    __init__.py    public workflow entry point
+    contracts.py, ingest.py, duplicates.py, states.py
+    matching.py, context.py, validation.py, updates.py
+    pipeline.py, review.py, reprocessing.py
+  process_demo.py  synthetic demo processing CLI               (Phase 5 — planned)
+  sheets.py        Google Sheets sync                           (Phase 6 — planned)
 data/demo/         synthetic emails, organizations, expected results (Phase 2)
 .streamlit/        Streamlit theme and local server settings  (Sprint 1)
 tests/             pytest suites (offline)
