@@ -2,6 +2,7 @@
 
 Colours, fonts and spacing come from ``.streamlit/config.toml``; components here
 only use native Streamlit elements so layouts wrap on narrow (mobile) screens.
+The rules for using them are documented in ``docs/DESIGN_SYSTEM.md``.
 """
 
 from __future__ import annotations
@@ -9,6 +10,10 @@ from __future__ import annotations
 import streamlit as st
 
 APP_NAME = "Tədbir İdarəetmə Agenti"
+APP_STAGE = "MVP təməli (Sprint 1)"
+
+# Badge colours supported by st.badge that the design system allows
+BADGE_COLORS = ("green", "orange", "gray", "blue", "red")
 
 # Status labels used everywhere in the UI (text, badge colour)
 STATUS_READY = ("Hazırdır", "green")
@@ -47,3 +52,15 @@ def show_api_error(message: str) -> None:
 def synthetic_data_note() -> None:
     st.info("Bütün demo məlumatlar **sintetikdir**. Heç bir məktub hələ avtomatik emal "
             "edilmir və nəticələr bazaya yazılmır (Phase 5).", icon=":material/info:")
+
+
+def empty_state(message: str) -> None:
+    """Shown when the API answered successfully but returned no items."""
+    st.info(message, icon=":material/inbox:")
+
+
+def app_footer() -> None:
+    """Footer rendered once on every page (called from app/main.py)."""
+    st.divider()
+    st.caption(f"{APP_NAME} · {APP_STAGE} · Yalnız lokal istifadə üçün (127.0.0.1) · "
+               "Bütün demo məlumatlar sintetikdir.")
