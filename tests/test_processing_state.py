@@ -37,3 +37,34 @@ def test_failed_requires_explicit_retry(tmp_path):
         with pytest.raises(InvalidTransitionError): transition(c,eid,"RECEIVED")
         transition(c,eid,"RECEIVED",retry=True)
     finally: c.close()
+
+
+def test_unknown_email_id_is_rejected_without_logs(tmp_path):
+    conn = db.connect(tmp_path / "unknown.db")
+    db.init_db(conn)
+    try:
+        before = conn.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0]
+        with pytest.raises(InvalidTransitionError, match="email does not exist"):
+            transition(conn, 999999, "ANALYZED")
+        assert conn.execute("SELECT COUNT(*) FROM processing_logs").fetchone()[0] == before
+    finally:
+        conn.close()
+
+
+def test_retry_flag_on_non_failed_state_is_rejected(tmp_path):
+    conn = db.connect(tmp_path / "not_failed.db")
+    db.init_db(conn)
+    try:
+        eid = db.insert_email(
+            conn, source="demo", provider_message_id="retry-guard",
+            rfc_message_id=None, thread_id=None, sender_email="a@example.test",
+            subject=None, body="b", received_at="2026-01-01T00:00:00Z",
+            content_fingerprint="a" * 64,
+        )
+        before = db.get_processing_logs(conn, eid)
+        with pytest.raises(InvalidTransitionError):
+            transition(conn, eid, "ANALYZED", retry=True)
+        assert db.get_email(conn, eid)["processing_state"] == "RECEIVED"
+        assert db.get_processing_logs(conn, eid) == before
+    finally:
+        conn.close()
