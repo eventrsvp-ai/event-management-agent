@@ -53,13 +53,15 @@ class FinalMatchResult:
 _AZERBAIJANI_NAME_MARKERS = frozenset("əçğıöşü")
 
 
+def _has_azerbaijani_name_marker(value: str) -> bool:
+    normalized = normalize("NFC", value)
+    return "İ" in normalized or any(
+        marker in normalized.casefold() for marker in _AZERBAIJANI_NAME_MARKERS)
+
+
 def _organization_names_match(left: str, right: str) -> bool:
     """Compare names with Azerbaijani casing when their script indicates it."""
-    turkic_name = any(
-        marker in normalize("NFC", value).casefold()
-        for value in (left, right)
-        for marker in _AZERBAIJANI_NAME_MARKERS
-    )
+    turkic_name = any(_has_azerbaijani_name_marker(value) for value in (left, right))
     if turkic_name:
         turkic_i = str.maketrans({"I": "ı", "İ": "i"})
         left = normalize("NFC", left).translate(turkic_i)

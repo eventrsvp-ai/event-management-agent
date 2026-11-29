@@ -95,6 +95,24 @@ def test_name_comparison_accepts_russian_and_azerbaijani_case_forms(
     assert result.organization_id == organization_id
 
 
+def test_azerbaijani_dotted_capital_i_matches_without_other_markers(conn, tmp_path):
+    organizations = tmp_path / "bilik-organizations.csv"
+    organizations.write_text(
+        "organization_id,organization_name,invited_contact_email,email_domain,invitation_thread_id\n"
+        "ORG-BILIK,Bilik,contact@bilik.example.test,bilik.example.test,bilik-thread\n",
+        encoding="utf-8",
+    )
+    db.import_organizations(conn, organizations)
+    email = make_email("contact@bilik.example.test", "bilik-thread", "bilik-case")
+    email_id = stored_email(conn, email)
+    candidate = select_candidate(conn, email)
+
+    result = validate_final_match(conn, email_id, candidate, analysis("B\u0130L\u0130K"))
+
+    assert result.ok
+    assert result.organization_id == "ORG-BILIK"
+
+
 def test_azerbaijani_dotted_and_dotless_i_are_not_interchangeable(conn):
     email = make_email(
         "tedbir@abseron-enerji.example.test", "demo-thread-org-005", "wrong-turkic-i")
