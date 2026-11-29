@@ -56,7 +56,7 @@ def run(c, analyzer=None, *, email=None, dependencies=None, settings=None):
 
 def test_success_and_idempotency(conn):
     r = run(conn)
-    assert r.final_state == 'APPLIED' and r.action == 'create_version'
+    assert r.final_state == 'APPLIED' and r.action == 'CREATE_RESPONSE_VERSION'
     assert r.match_method == 'EXACT_INVITED_CONTACT'
     assert run(conn).action == 'DUPLICATE_MESSAGE_ID'
     assert conn.execute('SELECT COUNT(*) FROM response_versions').fetchone()[0] == 1
@@ -64,7 +64,9 @@ def test_success_and_idempotency(conn):
     steps = [l['step'] for l in logs]
     order = ['INGEST', 'DUPLICATE_CHECK', 'PRE_CHECK', 'ANALYZE', 'VALIDATE', 'MATCH', 'APPLY_UPDATE']
     assert [steps.index(s) for s in order] == sorted(steps.index(s) for s in order)
-    assert next(l for l in logs if l['step'] == 'VALIDATE')['ai_output'] is not None
+    validation_logs = [l for l in logs if l['step'] == 'VALIDATE']
+    assert [l['result'] for l in validation_logs] == ['OK']
+    assert validation_logs[0]['ai_output'] is not None
     assert [l['result'] for l in logs if l['step'] == 'STATE_CHANGE'] == ['RECEIVED', 'ANALYZED', 'APPLIED']
 
 
@@ -93,11 +95,18 @@ def test_analyzer_unusable_output_needs_review(conn, code):
 
 def test_invalid_proposal(conn):
     p = deepcopy(FIXTURES[0]['expected_ai_output'])
-    p['evidence'][0]['quote'] = 'fabrication'
-    r = run(conn, fake(conn, p))
+    secret = 'synthetic-configured-secret'
+    p['evidence'][0]['quote'] = 'fabrication ' + secret
+    r = run(conn, fake(conn, p), settings=Settings(openai_api_key=secret))
     assert r.final_state == 'NEEDS_REVIEW' and 'VALIDATION_FAILED' in r.review_reasons
     assert not db.get_current_response(conn, 'ORG-001')
     assert db.get_email(conn, r.email_id)['matched_organization_id'] is None
+    validation_logs = [l for l in db.get_processing_logs(conn, r.email_id)
+                       if l['step'] == 'VALIDATE']
+    assert [l['result'] for l in validation_logs] == ['VALIDATION_FAILED']
+    assert validation_logs[0]['ai_output'] is not None
+    assert secret not in str(validation_logs)
+    assert '[REDACTED]' in str(validation_logs[0]['ai_output'])
 
 
 def test_rollback_after_version_write(conn, monkeypatch):
@@ -122,6 +131,7 @@ def test_content_duplicate_never_calls_analyzer(conn):
         pytest.fail('duplicate reached analyzer')
     r = run(conn, no_call, email=EMAILS[-1])
     assert r.final_state == 'DUPLICATE_CONTENT'
+    assert r.action == 'SKIP_DUPLICATE_CONTENT'
     assert run(conn, no_call).action == 'DUPLICATE_MESSAGE_ID'
 
 
@@ -297,10 +307,12 @@ def test_real_components_process_demo_sequence_without_network(conn):
         if fixture["expected_duplicate_of"] is not None:
             r = process_email(email, conn=conn, settings=Settings(), analyzer=forbidden)
             assert r.final_state == "DUPLICATE_CONTENT"
+            assert r.action == fixture["expected_processing_action"]
             continue
         r = process_email(email, conn=conn, settings=Settings(),
                           analyzer=fake(conn, fixture["expected_ai_output"]))
         assert r.final_state == "APPLIED", email.provider_message_id
+        assert r.action == fixture["expected_processing_action"], email.provider_message_id
         assert r.organization_id == fixture["organization_id"]
         assert r.match_method == fixture["expected_match_method"]
         current = db.get_current_response(conn, r.organization_id)
@@ -330,3 +342,15 @@ def test_real_matching_rolls_back_with_version_write(conn, monkeypatch):
     assert db.get_current_response(conn, "ORG-001") is None
     assert conn.execute("SELECT COUNT(*) FROM response_versions").fetchone()[0] == 0
     assert not any(l["step"] == "MATCH" for l in db.get_processing_logs(conn, row["id"]))
+
+
+def test_manual_version_without_provider_time_requires_review(conn):
+    """Conservative policy until Phase 7 defines manual-version ordering (#40)."""
+    db.create_response_version(conn, organization_id="ORG-001",
+                               status="REJECTED", source="manual")
+    history = db.get_response_history(conn, "ORG-001")
+    result = process_email(EMAILS[0], conn=conn, settings=Settings(), analyzer=fake(conn))
+    assert result.final_state == "NEEDS_REVIEW"
+    assert result.review_reasons == ("OUT_OF_ORDER_CONFLICT",)
+    assert db.get_response_history(conn, "ORG-001") == history
+    assert db.get_current_response(conn, "ORG-001")["status"] == "REJECTED"

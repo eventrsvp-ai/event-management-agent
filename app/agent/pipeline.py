@@ -71,9 +71,10 @@ def _result(conn, eid, action, reasons=(), error_code=None):
                             action, tuple(dict.fromkeys(reasons)), row["match_method"], error_code)
 
 
-def _review(conn, eid, step, reasons, *, error_code=None):
-    for reason in dict.fromkeys(reasons):
-        db.add_processing_log(conn, eid, step, reason)
+def _review(conn, eid, step, reasons, *, error_code=None, ai_output=None):
+    for index, reason in enumerate(dict.fromkeys(reasons)):
+        db.add_processing_log(conn, eid, step, reason,
+                              ai_output=ai_output if index == 0 else None)
     transition(conn, eid, "NEEDS_REVIEW")
     return _result(conn, eid, "needs_review", reasons, error_code)
 
@@ -138,12 +139,15 @@ def run_received(conn, email_id: int, email: IncomingEmail, *, dependencies: Pro
                 return _fail(conn, email_id, code, detail)
             db.add_processing_log(conn, email_id, "ANALYZE", "OK")
             transition(conn, email_id, "ANALYZED")
-            # Log redacted structured proposal BEFORE pure backend validation.
+            # Keep the redacted proposal with the actual validation outcome.
+            # VALIDATE / OK must never precede a failed validation.
             safe = _safe_output(result.output, settings.openai_api_key)
-            db.add_processing_log(conn, email_id, "VALIDATE", "OK", ai_output=safe if isinstance(safe, dict) else None)
+            safe = safe if isinstance(safe, dict) else None
             validation = validate_analysis(result.output, email.body)
             if not validation.ok:
-                return _review(conn, email_id, "VALIDATE", validation.reasons, error_code="VALIDATION_FAILED")
+                return _review(conn, email_id, "VALIDATE", validation.reasons,
+                               error_code="VALIDATION_FAILED", ai_output=safe)
+            db.add_processing_log(conn, email_id, "VALIDATE", "OK", ai_output=safe)
             p = validation.analysis
             # No final writes if the response changed while the analyzer was running.
             if _version_token(conn, candidate) != previous_token:
@@ -179,6 +183,9 @@ def run_received(conn, email_id: int, email: IncomingEmail, *, dependencies: Pro
             if current is not None:
                 version = db.get_response_history(conn, org)[-1]
                 previous_email = db.get_email(conn, version["source_email_id"]) if version["source_email_id"] is not None else None
+                # Phase 7 (#40) must define the ordering of manual versions.
+                # Without a source-email timestamp, keep the conservative
+                # OUT_OF_ORDER_CONFLICT policy; do not invent a provider time.
                 previous_stamp = previous_email["received_at"] if previous_email else None
             decision = decide_update(p, current, received_at=email.received_at, current_received_at=previous_stamp)
             if decision.action == "needs_review":
@@ -193,7 +200,15 @@ def run_received(conn, email_id: int, email: IncomingEmail, *, dependencies: Pro
                 transition(conn, email_id, "NO_CHANGE")
             else:
                 raise RuntimeError("unexpected update decision")
-            return _result(conn, email_id, decision.action, decision.reasons)
+            # Public processing actions distinguish successful business outcomes.
+            # Internal update-engine decisions and persisted log codes stay unchanged.
+            action = decision.action
+            if action == "create_version":
+                action = {
+                    "ADDITIONAL_INFO": "FILL_EMPTY_FIELDS",
+                    "CORRECTION": "APPLY_CORRECTION",
+                }.get(p["response_type"], "CREATE_RESPONSE_VERSION")
+            return _result(conn, email_id, action, decision.reasons)
     except Exception:
         if conn.in_transaction:
             conn.rollback()
@@ -213,6 +228,8 @@ def process_email(email: IncomingEmail, *, conn, settings=None, client=None,
     dependencies = dependencies if dependencies is not None else create_dependencies()
     ingested = ingest_email(conn, email)
     if not ingested.should_analyze:
-        return _result(conn, ingested.email_id, ingested.action)
+        action = ("SKIP_DUPLICATE_CONTENT" if ingested.action == "DUPLICATE_CONTENT"
+                  else ingested.action)
+        return _result(conn, ingested.email_id, action)
     return run_received(conn, ingested.email_id, email, dependencies=dependencies,
                         settings=settings, client=client, analyzer=analyzer)
