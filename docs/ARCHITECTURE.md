@@ -129,7 +129,14 @@ contact email, email domain and invitation thread ID.
    organization's invitation thread ID, or the sender is the exact invited
    contact and the reply is about participation (`response_type` is not
    `UNRELATED`).
-5. If organization identity or invitation association cannot be established
+   An email in another invited organization's known thread is rejected even
+   when its sender matches this organization's invited contact.
+5. **Organization-name comparison** uses `db.normalize_name` (NFC,
+   case-folding and collapsed whitespace). For names containing Azerbaijani
+   letters, apply Turkic casing first (`I` → `ı`, `İ` → `i`); these two
+   lowercase forms remain distinct. No transliteration or fuzzy matching is
+   used.
+6. If organization identity or invitation association cannot be established
    reliably → manual review (`ORGANIZATION_NOT_MATCHED` /
    `INVITATION_NOT_ESTABLISHED`). The current response is not changed.
 

@@ -10,17 +10,20 @@ This module holds both matching steps of the approved design:
   context building only: candidate selection is read-only, never calls
   ``db.assign_email_match``, never stores a match and never creates
   organizations.
-* P5.8 (not yet implemented): final organization and invitation validation
-  after analysis; only that step may persist a match.
+* P5.8: final organization and invitation validation after analysis; only
+  that step may persist a match.
 """
 from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
+from typing import Any
+from unicodedata import normalize
 
 from app import db
 
 from .contracts import IncomingEmail
+from .states import transition
 
 EXACT_INVITED_CONTACT = "EXACT_INVITED_CONTACT"
 ALTERNATIVE_SENDER = "ALTERNATIVE_SENDER"
@@ -32,6 +35,38 @@ class OrganizationCandidate:
 
     organization_id: str
     match_method: str
+
+
+@dataclass(frozen=True)
+class FinalMatchResult:
+    """Outcome of validating and, when safe, persisting a candidate match."""
+
+    organization_id: str | None
+    match_method: str | None
+    reason: str | None = None
+
+    @property
+    def ok(self) -> bool:
+        return self.reason is None
+
+
+_AZERBAIJANI_NAME_MARKERS = frozenset("əçğıöşü")
+
+
+def _has_azerbaijani_name_marker(value: str) -> bool:
+    normalized = normalize("NFC", value)
+    return "İ" in normalized or any(
+        marker in normalized.casefold() for marker in _AZERBAIJANI_NAME_MARKERS)
+
+
+def _organization_names_match(left: str, right: str) -> bool:
+    """Compare names with Azerbaijani casing when their script indicates it."""
+    turkic_name = any(_has_azerbaijani_name_marker(value) for value in (left, right))
+    if turkic_name:
+        turkic_i = str.maketrans({"I": "ı", "İ": "i"})
+        left = normalize("NFC", left).translate(turkic_i)
+        right = normalize("NFC", right).translate(turkic_i)
+    return db.normalize_name(left) == db.normalize_name(right)
 
 
 def select_candidate(conn: sqlite3.Connection,
@@ -65,3 +100,80 @@ def select_candidate(conn: sqlite3.Connection,
             and domain_orgs[0]["organization_id"] == thread_orgs[0]["organization_id"]):
         return OrganizationCandidate(thread_orgs[0]["organization_id"], ALTERNATIVE_SENDER)
     return None
+
+
+def validate_final_match(conn: sqlite3.Connection, email_id: int,
+                         candidate: OrganizationCandidate | None,
+                         analysis: dict[str, Any]) -> FinalMatchResult:
+    """Validate identity and invitation association before recording a match.
+
+    The caller must pass the backend-validated analysis from P5.7. A failed
+    validation is logged and routed to review without assigning an organization.
+    """
+    if candidate is not None and not isinstance(candidate, OrganizationCandidate):
+        raise TypeError("candidate must be an OrganizationCandidate or None")
+    if not isinstance(analysis, dict):
+        raise TypeError("analysis must be a validated analysis object")
+    organization = analysis.get("organization")
+    response_type = analysis.get("response_type")
+    if not isinstance(organization, dict) or not isinstance(response_type, str):
+        raise ValueError("analysis is missing validated organization or response type")
+    organization_name = organization.get("name")
+    if organization_name is not None and not isinstance(organization_name, str):
+        raise ValueError("analysis organization name must be text or null")
+
+    with db.transaction(conn):
+        email = db.get_email(conn, email_id)
+        if email is None:
+            raise ValueError(f"email {email_id} does not exist")
+        if email["processing_state"] != "ANALYZED":
+            raise ValueError("final matching requires an ANALYZED email")
+        if email["matched_organization_id"] is not None:
+            raise ValueError("email already has an organization match")
+
+        reason = None
+        organization_row = None
+        if candidate is None:
+            reason = "ORGANIZATION_NOT_MATCHED"
+        else:
+            if candidate.match_method not in (EXACT_INVITED_CONTACT, ALTERNATIVE_SENDER):
+                raise ValueError("candidate has an unsupported match method")
+            organization_row = db.get_organization(conn, candidate.organization_id)
+            if organization_row is None:
+                reason = "ORGANIZATION_NOT_MATCHED"
+            elif (organization_name is not None
+                  and not _organization_names_match(
+                      organization_name, organization_row["organization_name"])):
+                reason = "ORGANIZATION_NOT_MATCHED"
+
+        if reason is None:
+            if candidate is None or organization_row is None:
+                raise RuntimeError("validated candidate is unexpectedly missing")
+            thread_owner = next(
+                (org for org in db.list_organizations(conn)
+                 if email["thread_id"] is not None
+                 and org["invitation_thread_id"] == email["thread_id"]),
+                None,
+            )
+            if (thread_owner is not None
+                    and thread_owner["organization_id"] != candidate.organization_id):
+                reason = "INVITATION_NOT_ESTABLISHED"
+            elif email["thread_id"] == organization_row["invitation_thread_id"]:
+                pass
+            elif (email["sender_email_normalized"] == organization_row["invited_contact_email"]
+                  and response_type != "UNRELATED"):
+                pass
+            else:
+                reason = "INVITATION_NOT_ESTABLISHED"
+
+        if reason is not None:
+            db.add_processing_log(conn, email_id, "MATCH", reason)
+            db.add_processing_log(conn, email_id, "REVIEW", reason)
+            transition(conn, email_id, "NEEDS_REVIEW")
+            return FinalMatchResult(None, None, reason)
+
+        if candidate is None or organization_row is None:
+            raise RuntimeError("validated candidate is unexpectedly missing")
+        db.assign_email_match(
+            conn, email_id, candidate.organization_id, candidate.match_method)
+        return FinalMatchResult(candidate.organization_id, candidate.match_method)
