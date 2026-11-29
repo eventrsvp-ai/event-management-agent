@@ -217,6 +217,7 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Qərarlar A1–A9, D1–D12 |
 | [docs/API.md](docs/API.md) | Endpoint-lərin təsviri |
 | [docs/SPRINT_1_FOUNDATION.md](docs/SPRINT_1_FOUNDATION.md) | Sprint 1 tələbləri və nəticələri |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
 Phase 4-dən sonrakı yol xəritəsi və komanda rollarının bölgüsü komanda ilə

@@ -752,6 +752,13 @@ def get_email_by_provider_id(conn: sqlite3.Connection, source: str,
         (source, provider_message_id)).fetchone())
 
 
+def get_canonical_email_by_fingerprint(conn: sqlite3.Connection, fingerprint: str) -> dict[str, Any] | None:
+    """Find the earliest stored canonical email; never return a duplicate."""
+    return _row_to_dict(conn.execute(
+        "SELECT * FROM emails WHERE content_fingerprint = ? AND duplicate_of_email_id IS NULL "
+        "ORDER BY id LIMIT 1", (fingerprint,)).fetchone())
+
+
 def assign_email_match(conn: sqlite3.Connection, email_id: int, organization_id: str,
                        match_method: str) -> None:
     """Record the organization match once (NULL -> value). Logged automatically."""

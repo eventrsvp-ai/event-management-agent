@@ -533,6 +533,8 @@ collapses into a menu on narrow screens): Ana səhifə, Təşkilatlar, Demo
 e-poçtlar, Sistem haqqında. Pages call the API through `app/ui/api_client.py`
 (HTTPX, `API_BASE_URL`); they never import `app.db` or `app.analyzer`. Theme,
 local binding (`127.0.0.1`) and minimal toolbar: `.streamlit/config.toml`.
+Shared UI components, page states (error / empty / data) and usage rules:
+[DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
 
 **Bootstrap** — `python -m app.bootstrap` runs `db.init_db` and
 `db.import_organizations` (idempotent). It never ingests the demo emails and
