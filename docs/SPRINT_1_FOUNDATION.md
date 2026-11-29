@@ -49,7 +49,7 @@ Brauzer ─► Streamlit (127.0.0.1:8501)
 | Tələb | Necə ödənilib |
 |-------|---------------|
 | Home səhifəsi | Layihə təsviri, API vəziyyəti (real cavab), demo statistika (7 / 10 / 3), "Necə işləyir" kartları, bölmə linkləri |
-| Dizayn sistemi | `.streamlit/config.toml` (rəng, şrift), `app/ui/components/layout.py` (başlıq, kart, status nişanları, xəta və qeyd blokları) |
+| Dizayn sistemi | `.streamlit/config.toml` (rəng, şrift), `app/ui/components/layout.py` (başlıq, kart, status nişanları, xəta, boş vəziyyət və qeyd blokları, footer); qaydalar: [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) |
 | Responsiv görünüş | Native Streamlit elementləri; kartlar və metrikalar dar ekranda alt-alta düzülür; naviqasiya mobil menyuya çevrilir |
 | Naviqasiya | `st.navigation`: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Sistem haqqında |
 | Real məlumat | Təşkilatlar və demo məktublar API-dən; saxta emal nəticəsi göstərilmir |

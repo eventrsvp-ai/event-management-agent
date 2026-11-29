@@ -17,7 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:  # `streamlit run` puts only app/ on sys.p
 import streamlit as st  # noqa: E402
 
 from app.ui.components.layout import (APP_NAME, PAGE_ABOUT, PAGE_DEMO_EMAILS,  # noqa: E402
-                                      PAGE_HOME, PAGE_ORGANIZATIONS)
+                                      PAGE_HOME, PAGE_ORGANIZATIONS, app_footer)
 
 st.set_page_config(page_title=APP_NAME, page_icon=":material/mail:", layout="wide")
 
@@ -31,3 +31,4 @@ navigation = st.navigation(
     position="top",
 )
 navigation.run()
+app_footer()
