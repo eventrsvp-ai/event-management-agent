@@ -844,26 +844,38 @@ def get_processing_logs(conn: sqlite3.Connection, email_id: int) -> list[dict[st
 # Responses and versions
 # ---------------------------------------------------------------------------
 
+def get_pending_email_review_reasons(conn: sqlite3.Connection, email_id: int) -> list[str]:
+    """Return current review reasons for one email waiting in NEEDS_REVIEW."""
+    email = conn.execute(
+        "SELECT processing_state FROM emails WHERE id = ?", (email_id,)).fetchone()
+    if email is None or email["processing_state"] != "NEEDS_REVIEW":
+        return []
+
+    placeholders = ", ".join("?" for _ in REVIEW_REASONS)
+    match_failure_placeholders = ", ".join("?" for _ in MATCH_FAILURE_RESULTS)
+    rows = conn.execute(
+        f"SELECT result FROM processing_logs "
+        f"WHERE email_id = ? AND step <> 'STATE_CHANGE' "
+        f"AND (step <> 'MATCH' OR result IN ({match_failure_placeholders})) "
+        f"AND result IN ({placeholders}) "
+        f"AND id > (SELECT COALESCE(MAX(id), 0) FROM processing_logs "
+        f"          WHERE email_id = ? AND step = 'STATE_CHANGE' AND result <> 'NEEDS_REVIEW') "
+        f"ORDER BY id",
+        (email_id, *MATCH_FAILURE_RESULTS, *REVIEW_REASONS, email_id)).fetchall()
+    return _dedupe(row["result"] for row in rows)
+
+
 def _pending_email_review_reasons(conn: sqlite3.Connection, organization_id: str) -> list[str]:
     """Review reasons of this organization's emails still waiting in NEEDS_REVIEW.
 
     Only reasons logged since the email last left the NEEDS_REVIEW state count.
     """
-    reasons: list[str] = []
     emails = conn.execute(
         "SELECT id FROM emails WHERE matched_organization_id = ? AND processing_state = 'NEEDS_REVIEW' "
         "ORDER BY julianday(received_at), id", (organization_id,)).fetchall()
-    placeholders = ", ".join("?" for _ in REVIEW_REASONS)
+    reasons: list[str] = []
     for (email_id,) in emails:
-        rows = conn.execute(
-            f"SELECT result FROM processing_logs "
-            f"WHERE email_id = ? AND step NOT IN ('STATE_CHANGE', 'MATCH') "
-            f"AND result IN ({placeholders}) "
-            f"AND id > (SELECT COALESCE(MAX(id), 0) FROM processing_logs "
-            f"          WHERE email_id = ? AND step = 'STATE_CHANGE' AND result <> 'NEEDS_REVIEW') "
-            f"ORDER BY id",
-            (email_id, *REVIEW_REASONS, email_id)).fetchall()
-        reasons.extend(r[0] for r in rows)
+        reasons.extend(get_pending_email_review_reasons(conn, email_id))
     return reasons
 
 
