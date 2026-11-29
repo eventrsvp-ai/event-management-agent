@@ -222,3 +222,14 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 
 Phase 4-dən sonrakı yol xəritəsi və komanda rollarının bölgüsü komanda ilə
 birlikdə sonra hazırlanacaq.
+
+### Demo məktubların emalı (Phase 5 / P5.13)
+
+Layihənin əsas qovluğunda əvvəlcə demo təşkilatlarını bazaya yükləyin, sonra məktubları emal edin:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.bootstrap
+.\.venv\Scripts\python.exe -m app.process_demo
+```
+
+Komanda `data/demo/emails.json` faylını provider-in `received_at` vaxtına görə sıralayır. Azərbaycan dilində emal statuslarını, dublikatları və əl ilə yoxlanılacaq nəticələrin sayını göstərir. Təkrar icra yeni məktub və ya cavab versiyası yaratmır; uğursuz məktubların yenidən emalı ayrıca P5.12 mexanizminə aiddir. OpenAI açarı və modeli konfiqurasiya edilməyibsə analiz tələb edən yeni məktublar `FAILED` statusu alır; saxta AI nəticəsi yaradılmır. Komanda real emal zamanı `expected_results.json` faylını oxumur. Çıxış kodları: `0` — icra tamamlandı, `1` — `FAILED` məktub var, `2` — ilkin hazırlıq və ya giriş xətası.
