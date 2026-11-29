@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from app import bootstrap, db
-from app.agent.candidates import (
+from app.agent.matching import (
     ALTERNATIVE_SENDER,
     EXACT_INVITED_CONTACT,
     OrganizationCandidate,

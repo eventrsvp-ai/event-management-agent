@@ -1,13 +1,17 @@
-"""P5.5: preliminary organization candidate selection (DECISIONS D13).
+"""Organization matching (DECISIONS D13, PHASE_5_WORKFLOW_DESIGN.md §4).
 
-Chooses at most one invited organization *before* AI analysis, using only
-AI-independent facts: the normalized sender address, the sender's domain and
-the email's thread ID (ARCHITECTURE §2a step 1, §3 rules 1-3). Email body,
-subject, display names and AI output are never used.
+This module holds both matching steps of the approved design:
 
-The result is a proposal for context building only. This module is read-only:
-it never calls ``db.assign_email_match``, never stores a match and never
-creates organizations. Final identity and invitation validation is P5.8.
+* P5.5 (implemented here): preliminary candidate selection. Chooses at most
+  one invited organization *before* AI analysis, using only AI-independent
+  facts: the normalized sender address, the sender's domain and the email's
+  thread ID (ARCHITECTURE §2a step 1, §3 rules 1-3). Email body, subject,
+  display names and AI output are never used. The result is a proposal for
+  context building only: candidate selection is read-only, never calls
+  ``db.assign_email_match``, never stores a match and never creates
+  organizations.
+* P5.8 (not yet implemented): final organization and invitation validation
+  after analysis; only that step may persist a match.
 """
 from __future__ import annotations
 
