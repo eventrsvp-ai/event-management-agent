@@ -61,6 +61,20 @@ def test_email_review_queue_includes_reasons_and_matched_or_unmatched_status(org
     assert orgs.total_changes == before
 
 
+@pytest.mark.parametrize("reason", db.MATCH_FAILURE_RESULTS)
+def test_unmatched_email_queue_includes_match_failure_reason(orgs, reason):
+    email_id = _add_email(orgs, f"match-failure-{reason}")
+    db.add_processing_log(orgs, email_id, "MATCH", reason)
+    db.set_processing_state(orgs, email_id, "NEEDS_REVIEW")
+
+    [entry] = review.get_email_review_queue(orgs)
+
+    assert entry["email_id"] == email_id
+    assert entry["match_status"] == "unmatched"
+    assert entry["matched_organization_id"] is None
+    assert entry["review_reasons"] == [reason]
+
+
 def test_email_review_queue_only_reports_reasons_from_current_review_attempt(orgs):
     email_id = _add_email(orgs, "review-retry")
     db.add_processing_log(orgs, email_id, "REVIEW", "VALIDATION_FAILED")
