@@ -17,7 +17,7 @@ MAIN = str(ROOT / "app" / "main.py")
 CONFIG = ROOT / ".streamlit" / "config.toml"
 DESIGN_DOC = ROOT / "docs" / "DESIGN_SYSTEM.md"
 PAGES = ["ui/pages/home.py", "ui/pages/organizations.py", "ui/pages/demo_emails.py",
-         "ui/pages/about.py"]
+         "ui/pages/processing.py", "ui/pages/review_queue.py", "ui/pages/about.py"]
 FOOTER_TEXT = "Yalnız lokal istifadə üçün (127.0.0.1)"
 
 
@@ -37,6 +37,9 @@ def ui_with_empty_lists(monkeypatch):
         if path.endswith("/health"):
             return ApiResult(ok=True, data={"status": "ok", "openai_configured": False,
                                             "database": {"available": True, "organizations": 0}})
+        if path.endswith("/review-queue"):
+            return ApiResult(ok=True, data={"total": 0, "emails": [], "organizations": [],
+                                            "failed": []})
         return ApiResult(ok=True, data={"total": 0, "items": []})
     monkeypatch.setattr(api_client, "get_json", fake_get_json)
 
@@ -119,3 +122,21 @@ def test_demo_emails_page_shows_empty_state(ui_with_empty_lists):
     assert not at.exception
     assert len(at.expander) == 0
     assert any("Demo məktub tapılmadı" in i.value for i in at.info)
+
+
+def test_processing_page_shows_empty_state(ui_with_empty_lists):
+    at = AppTest.from_file(MAIN, default_timeout=30).run()
+    at.switch_page("ui/pages/processing.py").run()
+    assert not at.exception
+    assert len(at.dataframe) == 0
+    assert any("hələ emal edilmiş məktub yoxdur" in i.value for i in at.info)
+
+
+def test_review_queue_page_shows_empty_state_and_read_only_note(ui_with_empty_lists):
+    at = AppTest.from_file(MAIN, default_timeout=30).run()
+    at.switch_page("ui/pages/review_queue.py").run()
+    assert not at.exception
+    assert len(at.dataframe) == 0
+    infos = [i.value for i in at.info]
+    assert any("yalnız baxış üçündür" in i for i in infos)
+    assert any("Növbə boşdur" in i for i in infos)
