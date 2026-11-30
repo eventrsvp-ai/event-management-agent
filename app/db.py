@@ -745,6 +745,17 @@ def get_email(conn: sqlite3.Connection, email_id: int) -> dict[str, Any] | None:
     return _row_to_dict(conn.execute("SELECT * FROM emails WHERE id = ?", (email_id,)).fetchone())
 
 
+def list_emails(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """List stored emails without their bodies or content fingerprints."""
+    rows = conn.execute(
+        "SELECT id AS email_id, source, provider_message_id, rfc_message_id, thread_id, "
+        "sender_email_normalized AS sender_email, subject, received_at, duplicate_of_email_id, "
+        "matched_organization_id, match_method, processing_state "
+        "FROM emails ORDER BY julianday(received_at), id"
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_email_by_provider_id(conn: sqlite3.Connection, source: str,
                              provider_message_id: str) -> dict[str, Any] | None:
     return _row_to_dict(conn.execute(
@@ -1099,3 +1110,17 @@ def get_current_response(conn: sqlite3.Connection, organization_id: str) -> dict
         ],
         "updated_at": response["updated_at"],
     }
+
+
+def list_current_responses(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """List the current response for every organization that has one."""
+    rows = conn.execute(
+        "SELECT organization_id FROM responses "
+        "WHERE current_version_id IS NOT NULL ORDER BY organization_id"
+    ).fetchall()
+    responses = []
+    for row in rows:
+        response = get_current_response(conn, row["organization_id"])
+        if response is not None:
+            responses.append(response)
+    return responses
