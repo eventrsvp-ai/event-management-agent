@@ -4,7 +4,8 @@ import streamlit as st
 
 from app.ui import api_client
 from app.ui.components.layout import (APP_NAME, PAGE_ABOUT, PAGE_DEMO_EMAILS, PAGE_ORGANIZATIONS,
-                                      STATUS_NOT_READY, STATUS_READY, info_card, show_api_error,
+                                      PAGE_PROCESSING, PAGE_REVIEW_QUEUE, STATUS_NOT_READY,
+                                      STATUS_READY, info_card, show_api_error,
                                       synthetic_data_note, tech_badges)
 
 SUPPORTED_LANGUAGES = 3  # azərbaycan, ingilis, rus (REQUIREMENTS NFR-02)
@@ -24,6 +25,8 @@ quick_links = st.container(horizontal=True, wrap=True)
 with quick_links:
     st.page_link(PAGE_ORGANIZATIONS, label="Təşkilatlara bax", icon=":material/apartment:")
     st.page_link(PAGE_DEMO_EMAILS, label="Demo e-poçtlara bax", icon=":material/mail:")
+    st.page_link(PAGE_PROCESSING, label="Emal vəziyyəti", icon=":material/sync:")
+    st.page_link(PAGE_REVIEW_QUEUE, label="Yoxlama növbəsi", icon=":material/rule:")
     st.page_link(PAGE_ABOUT, label="Sistem haqqında", icon=":material/info:")
 
 # --- System status (real API response) ----------------------------------------
@@ -74,7 +77,8 @@ with steps[1]:
               "qaytarılır.", STATUS_READY, icon=":material/psychology:")
 with steps[2]:
     info_card("3. Yoxlama və saxlama", "Təklif qaydalara görə yoxlanılır və tarixçə ilə bazaya "
-              "yazılır.", STATUS_NOT_READY, icon=":material/fact_check:")
+              "yazılır. Nəticələr «Təşkilatlar» və «Emal vəziyyəti» səhifələrində görünür.",
+              STATUS_READY, icon=":material/fact_check:")
 with steps[3]:
     info_card("4. Google Sheets", "Hər təşkilat üçün bir sətir Google Drive-dakı cədvələ ötürülür.",
               STATUS_NOT_READY, icon=":material/table_chart:")
