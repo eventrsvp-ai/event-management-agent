@@ -136,7 +136,19 @@ class OrganizationReviewQueueItem(BaseModel):
     version_review_reasons: list[str]
 
 
+class FailedEmailQueueItem(BaseModel):
+    email_id: int
+    source: str
+    provider_message_id: str
+    received_at: str
+    matched_organization_id: str | None
+    match_method: str | None
+
+
 class ReviewQueue(BaseModel):
-    total: int
+    total: int = Field(description="Hər üç növbədəki elementlərin ümumi sayı.")
     emails: list[EmailReviewQueueItem]
     organizations: list[OrganizationReviewQueueItem]
+    failed: list[FailedEmailQueueItem] = Field(
+        description="Yenidən emal üçün baxıla bilən FAILED vəziyyətli məktublar."
+    )

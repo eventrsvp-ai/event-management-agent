@@ -115,7 +115,7 @@ def test_demo_list_still_works_without_a_database(tmp_path):
     missing = tmp_path / "missing" / "none.db"
     app.dependency_overrides[get_settings] = lambda: make_settings(missing)
     try:
-        response = TestClient(app).get("/api/v1/demo/emails")
+        response = TestClient(app, base_url="http://127.0.0.1").get("/api/v1/demo/emails")
     finally:
         app.dependency_overrides.clear()
 

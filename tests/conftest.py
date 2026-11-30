@@ -24,6 +24,6 @@ def make_settings(db_path, *, key="", model="") -> Settings:
 @pytest.fixture
 def client(api_db):
     app.dependency_overrides[get_settings] = lambda: make_settings(api_db)
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
     app.dependency_overrides.clear()

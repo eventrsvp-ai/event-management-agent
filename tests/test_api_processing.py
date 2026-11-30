@@ -118,17 +118,32 @@ def test_review_queue_returns_email_and_organization_items(client, api_db):
     review_email = _insert_email(conn, "review-email")
     db.add_processing_log(conn, review_email, "REVIEW", "VALIDATION_FAILED")
     db.set_processing_state(conn, review_email, "NEEDS_REVIEW")
+    failed_email = _insert_email(conn, "failed-email")
+    db.add_processing_log(
+        conn,
+        failed_email,
+        "ANALYZE",
+        "FAILED",
+        error="api_key=synthetic-secret-value",
+    )
+    db.set_processing_state(conn, failed_email, "FAILED")
     conn.close()
 
     response = client.get("/api/v1/review-queue")
 
     assert response.status_code == 200
     queue = response.json()
-    assert queue["total"] == len(queue["emails"]) + len(queue["organizations"])
+    assert queue["total"] == (
+        len(queue["emails"]) + len(queue["organizations"]) + len(queue["failed"])
+    )
     assert queue["emails"][0]["email_id"] == review_email
     assert queue["emails"][0]["review_reasons"] == ["VALIDATION_FAILED"]
     assert queue["organizations"][0]["organization_id"] == "ORG-001"
     assert queue["organizations"][0]["organization_review_reasons"] == ["MISSING_REQUIRED_FIELD"]
+    assert queue["failed"][0]["email_id"] == failed_email
+    assert queue["failed"][0]["provider_message_id"] == "failed-email"
+    assert "error" not in queue["failed"][0]
+    assert "synthetic-secret-value" not in response.text
 
 
 @pytest.mark.parametrize(

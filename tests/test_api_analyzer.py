@@ -35,7 +35,7 @@ def analyze_client(api_db):
 
     app.dependency_overrides[get_settings] = lambda: make_settings(api_db)
     app.dependency_overrides[get_analyzer] = lambda: fake_analyzer
-    with TestClient(app) as test_client:
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client, state
     app.dependency_overrides.clear()
 
@@ -74,7 +74,9 @@ def test_missing_configuration_returns_503_without_any_client(api_db, monkeypatc
     monkeypatch.setattr(openai, "OpenAI", no_client)
     app.dependency_overrides[get_settings] = lambda: make_settings(api_db)  # default analyzer
     try:
-        response = TestClient(app).post("/api/v1/analyze", json=_payload("demo-001"))
+        response = TestClient(app, base_url="http://127.0.0.1").post(
+            "/api/v1/analyze", json=_payload("demo-001")
+        )
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 503
@@ -125,7 +127,9 @@ def test_input_errors_without_openai_configuration(api_db, monkeypatch, payload,
     monkeypatch.setattr(openai, "OpenAI", no_client)
     app.dependency_overrides[get_settings] = lambda: make_settings(api_db)
     try:
-        response = TestClient(app).post("/api/v1/analyze", json=payload)
+        response = TestClient(app, base_url="http://127.0.0.1").post(
+            "/api/v1/analyze", json=payload
+        )
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 400
@@ -146,7 +150,9 @@ def test_analyzer_errors_map_to_http_status_and_hide_details(api_db, code, statu
     app.dependency_overrides[get_settings] = lambda: make_settings(api_db)
     app.dependency_overrides[get_analyzer] = lambda: failing
     try:
-        response = TestClient(app).post("/api/v1/analyze", json=_payload("demo-001"))
+        response = TestClient(app, base_url="http://127.0.0.1").post(
+            "/api/v1/analyze", json=_payload("demo-001")
+        )
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == status

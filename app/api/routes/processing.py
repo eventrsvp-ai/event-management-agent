@@ -10,6 +10,7 @@ from app.api.dependencies import get_db
 from app.api.schemas.common import ErrorResponse, error_body
 from app.api.schemas.processing import (
     EmailReviewQueueItem,
+    FailedEmailQueueItem,
     OrganizationReviewQueueItem,
     ProcessingLogEntry,
     ResponseCurrent,
@@ -141,7 +142,7 @@ def get_email(
     response_model=ReviewQueue,
     responses=_DB_ERRORS,
     summary="Əl ilə baxış növbəsi",
-    description="Baxış tələb edən məktubları və cavabları yalnız oxuma rejimində qaytarır.",
+    description="Baxış tələb edən məktubları, cavabları və uğursuz emalları yalnız oxuma rejimində qaytarır.",
 )
 def get_review_queue(conn: sqlite3.Connection = Depends(get_db)) -> ReviewQueue:
     email_items = [
@@ -152,8 +153,13 @@ def get_review_queue(conn: sqlite3.Connection = Depends(get_db)) -> ReviewQueue:
         OrganizationReviewQueueItem.model_validate(item)
         for item in review.get_organization_review_queue(conn)
     ]
+    failed_items = [
+        FailedEmailQueueItem.model_validate(item)
+        for item in review.get_failed_email_queue(conn)
+    ]
     return ReviewQueue(
-        total=len(email_items) + len(organization_items),
+        total=len(email_items) + len(organization_items) + len(failed_items),
         emails=email_items,
         organizations=organization_items,
+        failed=failed_items,
     )

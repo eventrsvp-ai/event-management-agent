@@ -8,6 +8,7 @@ No authentication: local MVP only (D12). Do not expose publicly.
 """
 
 from fastapi import FastAPI
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes import analyzer, demo, health, organizations, processing
 
@@ -38,6 +39,10 @@ def create_app() -> FastAPI:
             {"name": "Analiz", "description": "AI Email Analyzer (yalnız təklif)."},
             {"name": "Emal nəticələri", "description": "Saxlanmış emal nəticələri (yalnız oxuma)."},
         ],
+    )
+    application.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=["127.0.0.1", "localhost"],
     )
     for module in (health, organizations, demo, analyzer, processing):
         application.include_router(module.router, prefix=API_PREFIX)

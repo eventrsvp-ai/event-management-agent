@@ -26,6 +26,7 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 > ⚠️ **İstehsala (production) hazır deyil.** Yalnız lokal inkişaf üçün.
 
 - Server yalnız **`127.0.0.1`** (localhost) ünvanına bağlanır; Streamlit də eyni qaydada.
+- Host yoxlaması yalnız `127.0.0.1` və `localhost` dəyərlərinə icazə verir; digər `Host` başlıqları rədd edilir.
 - **Autentifikasiya yoxdur** (Login / Sign Up həyata keçirilməyib). Lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
 - **Təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite-a idxal olunur; təşkilat endpoint-ləri bazadan oxuyur.
 - **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır. Emal yalnız CLI ilə başladılır; API emal etmir. Demo siyahısındakı `processed` ən azı bir demo məktub üçün avtomatik `STATE_CHANGE` qeydlərindən əlavə emal addımının bazada olduğunu bildirir.
@@ -210,9 +211,11 @@ AI çıxışı və texniki xəta detalları API-yə daxil edilmir. Məktub olmad
 
 ### GET `/api/v1/review-queue`
 
-P5.11 oxuma modelindən məktubların və təşkilat cavablarının baxış növbəsini
-qaytarır. `total` hər iki növbədəki elementlərin cəmidir; `emails` və
-`organizations` ayrı siyahılardır. Bu endpoint baxış vəziyyətini dəyişmir.
+P5.11 oxuma modelindən baxış tələb edən məktubları (`emails`), təşkilat
+cavablarını (`organizations`) və uğursuz emalları (`failed`) qaytarır.
+`total` hər üç növbədəki elementlərin cəmidir. `failed` siyahısı yenidən emal
+üçün baxıla bilən `FAILED` məktubları ehtiva edir; texniki xəta detalları
+göstərilmir. Bu endpoint baxış vəziyyətini dəyişmir.
 
 ### POST `/api/v1/analyze`
 

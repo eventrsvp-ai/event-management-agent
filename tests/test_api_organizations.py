@@ -49,7 +49,7 @@ def test_data_comes_from_the_database_not_hardcoded(tmp_path):
     bootstrap.run(path, other_csv)
     app.dependency_overrides[get_settings] = lambda: make_settings(path)
     try:
-        body = TestClient(app).get("/api/v1/organizations").json()
+        body = TestClient(app, base_url="http://127.0.0.1").get("/api/v1/organizations").json()
     finally:
         app.dependency_overrides.clear()
     assert body["total"] == 1 and body["items"][0]["organization_id"] == "ORG-X1"
@@ -59,7 +59,7 @@ def test_missing_database_returns_503_and_creates_nothing(tmp_path):
     missing = tmp_path / "nope" / "none.db"
     app.dependency_overrides[get_settings] = lambda: make_settings(missing)
     try:
-        response = TestClient(app).get("/api/v1/organizations")
+        response = TestClient(app, base_url="http://127.0.0.1").get("/api/v1/organizations")
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 503
@@ -73,7 +73,7 @@ def test_uninitialized_database_file_returns_503(tmp_path):
     empty.touch()
     app.dependency_overrides[get_settings] = lambda: make_settings(empty)
     try:
-        response = TestClient(app).get("/api/v1/organizations")
+        response = TestClient(app, base_url="http://127.0.0.1").get("/api/v1/organizations")
     finally:
         app.dependency_overrides.clear()
     assert response.status_code == 503
