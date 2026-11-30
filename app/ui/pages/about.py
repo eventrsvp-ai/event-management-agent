@@ -15,9 +15,13 @@ with ready_col:
     for title, text, status in [
         ("SQLite verilənlər bazası", "Dəyişdirilə bilməyən tarixçə, təşkilatların idxalı.",
          STATUS_READY),
-        ("HTTP API (FastAPI)", "Təşkilatlar, demo məktublar, AI analizi, Swagger sənədləri.",
+        ("HTTP API (FastAPI)", "Təşkilatlar, demo məktublar, AI analizi, emal nəticələri, "
+         "Swagger sənədləri.",
          STATUS_READY),
-        ("Bu interfeys (Streamlit)", "Ana səhifə, təşkilatlar, demo məktublar.", STATUS_READY),
+        ("Bu interfeys (Streamlit)", "Ana səhifə, təşkilatlar və cavab statusları, demo "
+         "məktublar, emal vəziyyəti, yoxlama növbəsi (yalnız baxış).", STATUS_READY),
+        ("Məktubların emalı", "Qəbul, dublikatlar, təşkilatla uyğunlaşdırma, düzəlişlər və "
+         "dəyişdirilməyən versiya tarixçəsi (Phase 5).", STATUS_WAITING),
         ("AI Email Analyzer", "Məktubu OpenAI ilə analiz edir və yalnız təklif qaytarır. Real API "
          "ilə hələ yoxlanılmayıb.", STATUS_WAITING),
     ]:
@@ -28,9 +32,9 @@ with ready_col:
 with planned_col:
     st.subheader("Hələ hazır olmayanlar")
     for title, text in [
-        ("Məktubların avtomatik emalı", "Qəbul, uyğunlaşdırma, dublikatlar, düzəlişlər (Phase 5)."),
         ("Google Drive / Sheets", "Nəticələrin cədvələ ötürülməsi (Phase 6)."),
-        ("İdarəetmə paneli və əl ilə yoxlama", "Tam panel (Phase 7)."),
+        ("Əl ilə yoxlama əməliyyatları", "Növbədəki cavabların interfeysdən düzəldilməsi və "
+         "tam idarəetmə paneli (Phase 7)."),
         ("Gmail", "Məktubların Gmail-dən oxunması (Phase 9)."),
     ]:
         with st.container(border=True):
