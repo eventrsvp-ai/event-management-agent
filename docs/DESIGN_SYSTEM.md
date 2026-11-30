@@ -1,8 +1,9 @@
 # Dizayn sistemi — Tədbir İdarəetmə Agenti (Streamlit UI)
 
-Son yenilənmə: 2026-11-28. Əhatə: Sprint 1 frontend təməli.
+Son yenilənmə: 2026-11-30. Əhatə: Sprint 1 frontend təməli və Sprint 2 emal nəticələri (#22).
 Mənbə fayllar: [`.streamlit/config.toml`](../.streamlit/config.toml) (tema) və
-[`app/ui/components/layout.py`](../app/ui/components/layout.py) (komponentlər).
+[`app/ui/components/layout.py`](../app/ui/components/layout.py) (komponentlər),
+[`app/ui/labels.py`](../app/ui/labels.py) (kodların azərbaycanca adları).
 
 Bu sənəd interfeysin vahid görünməsi üçün qaydaları təsvir edir. Yeni səhifə və ya komponent
 əlavə edərkən əvvəlcə burada uyğun element axtarın; yoxdursa, onu `layout.py`-a əlavə edin və
@@ -68,8 +69,38 @@ Mərhələ/imkan vəziyyətini göstərmək üçün yalnız bu üç sabit istifa
 İcazə verilən nişan rəngləri `BADGE_COLORS` sabitindədir: `green`, `orange`, `gray`, `blue`,
 `red`. Yeni rəng əlavə etmək üçün əvvəlcə bu sənəd yenilənir.
 
-> Təşkilatların **iştirak statusları** (təsdiq, imtina, qismən, yoxlama tələb olunur) üçün
-> rənglər bu mərhələdə təyin edilmir — onlar Phase 7-də (Dashboard) razılaşdırılacaq.
+### 4.1. Emal nəticələrinin adları və rəngləri (`app/ui/labels.py`)
+
+API və baza kodları ingiliscə qalır (NFR-01); interfeys yalnız `labels.py`-dakı azərbaycanca
+adları göstərir. Naməlum kod (API-yə sonradan əlavə edilmiş dəyər) olduğu kimi göstərilir —
+mənası təxmin edilmir. Rənglər yalnız `BADGE_COLORS`-dan seçilir.
+
+**İştirak statusu** (REQUIREMENTS §4 — adlar təsdiqlənmiş mətndir):
+
+| Kod | Mətn | Rəng |
+|-----|------|------|
+| `CONFIRMED` | İştirak təsdiqləndi | `green` |
+| `REJECTED` | İştirakdan imtina edildi | `red` |
+| `PARTIAL` | Qismən təsdiqləndi | `blue` |
+| `NEEDS_REVIEW` | Yoxlama tələb olunur | `orange` |
+| cavab yoxdur | Cavab gözlənilir | `gray` |
+
+**Məktubun emal vəziyyəti:**
+
+| Kod | Mətn | Rəng |
+|-----|------|------|
+| `RECEIVED` | Qəbul edildi | `gray` |
+| `ANALYZED` | Analiz edildi | `blue` |
+| `APPLIED` | Nəticə yazıldı | `green` |
+| `NO_CHANGE` | Dəyişiklik yoxdur | `gray` |
+| `DUPLICATE_CONTENT` | Təkrar məktub | `gray` |
+| `NEEDS_REVIEW` | Əl ilə yoxlama | `orange` |
+| `FAILED` | Emal alınmadı | `red` |
+
+Əl ilə yoxlama bayrağı (`needs_manual_review`) statusdan ayrıdır: cədvəldə ayrıca
+"Əl ilə yoxlama" sütunu (checkbox), təfərrüatda isə narıncı "Əl ilə yoxlama lazımdır" nişanı
+kimi göstərilir. Yoxlama səbəbləri, uyğunlaşdırma üsulu və jurnal addımları da `labels.py`-da
+azərbaycanca adlandırılıb.
 
 ## 5. Komponentlər (`app/ui/components/layout.py`)
 
@@ -83,6 +114,7 @@ Mərhələ/imkan vəziyyətini göstərmək üçün yalnız bu üç sabit istifa
 | `synthetic_data_note()` | Mavi məlumat bloku | Demo məlumat göstərilən səhifələrdə |
 | `plain_text(value)` | Markdown simvollarını escape edir, sətir keçidlərini boşluğa çevirir | E-poçtdan gələn mətn Markdown render edən elementə (`st.markdown`, label) yazılanda — **həmişə** |
 | `empty_state(message)` | Mavi məlumat bloku (`inbox` ikonu) | API uğurlu cavab verib, amma siyahı boşdursa |
+| `read_only_note(message)` | Mavi məlumat bloku (`visibility` ikonu) | Səhifə yalnız baxış üçündürsə və heç bir əməliyyat təklif etmirsə (Yoxlama növbəsi) |
 | `app_footer()` | Ayırıcı xətt + layihə və mühit haqqında qeyd | Avtomatik — `app/main.py` hər səhifədə bir dəfə çağırır |
 
 ### Vəziyyətlər (states)
@@ -142,6 +174,13 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 | `home` | Ana səhifə |
 | `apartment` | Təşkilatlar |
 | `mail` | Demo e-poçtlar, tətbiq ikonu |
+| `sync` | Emal vəziyyəti |
+| `rule` | Yoxlama növbəsi |
+| `flag` | Əl ilə yoxlama bayrağı və səbəbləri |
+| `visibility` | Yalnız baxış qeydi |
+| `error`, `task_alt` | Alınmayan və başa çatmış emallar |
+| `mark_email_read`, `event_available` | Cavab verən və iştirak edən təşkilatlar |
+| `format_quote` | Məktubdan sitatlar |
 | `info` | Sistem haqqında, məlumat qeydləri |
 | `check_circle` | Uğurlu vəziyyət |
 | `cloud_off` | API xətası |
@@ -156,5 +195,7 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 - [ ] Xəta, boş və məlumat vəziyyətləri ayrıca idarə olunur
 - [ ] Mətnlər azərbaycan dilindədir
 - [ ] E-poçt mətni `st.text` ilə göstərilir; mövzu, göndərən və digər xarici sahələr `plain_text()` ilə
+- [ ] Məktubdan çıxarılan mətn (adlar, vəzifələr, imtina səbəbi, sitatlar) yalnız `st.dataframe` və ya `st.text` ilə
+- [ ] Status və emal kodları `labels.py` vasitəsilə azərbaycanca göstərilir; ingiliscə kod ekranda görünmür
 - [ ] 375 px enində üfüqi daşma yoxdur
 - [ ] `tests/test_ui.py` və `tests/test_design_system.py` keçir
