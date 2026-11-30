@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -68,3 +69,30 @@ def list_organizations() -> ApiResult:
 
 def list_demo_emails() -> ApiResult:
     return get_json("/api/v1/demo/emails")
+
+
+# ---------------------------------------------------------------- processing results (read-only)
+
+def list_responses() -> ApiResult:
+    """Current response of every organization that has one (status, flags, representatives)."""
+    return get_json("/api/v1/responses")
+
+
+def get_response(organization_id: str) -> ApiResult:
+    """Current response of one organization plus its full version history."""
+    return get_json(f"/api/v1/responses/{quote(organization_id, safe='')}")
+
+
+def list_emails() -> ApiResult:
+    """Stored emails with their processing state (no bodies)."""
+    return get_json("/api/v1/emails")
+
+
+def get_email(email_id: int) -> ApiResult:
+    """One stored email with its body and safe processing log metadata."""
+    return get_json(f"/api/v1/emails/{int(email_id)}")
+
+
+def get_review_queue() -> ApiResult:
+    """Emails, responses and failed emails that need a person to look at them."""
+    return get_json("/api/v1/review-queue")
