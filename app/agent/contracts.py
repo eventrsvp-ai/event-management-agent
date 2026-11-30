@@ -56,3 +56,15 @@ class IncomingEmail:
             return cls(**row)
         except TypeError:
             raise IncomingEmailError("email record has missing or unexpected fields") from None
+
+
+@dataclass(frozen=True)
+class ProcessingResult:
+    """Safe workflow result; never includes raw AI output or technical errors."""
+    email_id: int
+    final_state: str
+    organization_id: str | None
+    action: str
+    review_reasons: tuple[str, ...] = ()
+    match_method: str | None = None
+    error_code: str | None = None
