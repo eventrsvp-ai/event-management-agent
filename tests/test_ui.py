@@ -63,9 +63,10 @@ def test_home_page_without_api_shows_azerbaijani_error(ui_without_api):
 
 def test_navigation_pages_exist():
     source = Path(MAIN).read_text(encoding="utf-8")
-    for title in ("Ana səhifə", "Təşkilatlar", "Demo e-poçtlar", "Sistem haqqında"):
+    for title in ("Ana səhifə", "Təşkilatlar", "Demo e-poçtlar", "Emal vəziyyəti",
+                  "Yoxlama növbəsi", "Sistem haqqında"):
         assert f'title="{title}"' in source
-    for page in ("home", "organizations", "demo_emails", "about"):
+    for page in ("home", "organizations", "demo_emails", "processing", "review_queue", "about"):
         assert (ROOT / "app" / "ui" / "pages" / f"{page}.py").is_file()
 
 
@@ -76,7 +77,13 @@ def test_organizations_page_shows_seven_rows(ui_via_api):
     assert at.header[0].value == "Təşkilatlar"
     frame = at.dataframe[0].value
     assert len(frame) == 7
-    assert list(frame.columns) == ["ID", "Təşkilat", "Dəvət ünvanı", "Domen", "Dəvət yazışması"]
+    assert list(frame.columns) == ["ID", "Təşkilat", "Status", "Nümayəndə", "Əl ilə yoxlama",
+                                   "Dəvət ünvanı", "Yenilənib"]
+    # nothing has been processed: every organization is still waiting for a reply
+    assert set(frame["Status"]) == {"Cavab gözlənilir"}
+    assert not frame["Əl ilə yoxlama"].any()
+    assert any("Hələ heç bir təşkilatın cavabı emal edilməyib" in i.value for i in at.info)
+    assert len(at.selectbox) == 0
 
 
 def test_demo_emails_page_shows_ten_emails(ui_via_api):
@@ -98,7 +105,8 @@ def test_about_page_states_limitations(ui_via_api):
     assert "login" in text and "127.0.0.1" in text
 
 
-@pytest.mark.parametrize("page", ["ui/pages/organizations.py", "ui/pages/demo_emails.py"])
+@pytest.mark.parametrize("page", ["ui/pages/organizations.py", "ui/pages/demo_emails.py",
+                                  "ui/pages/processing.py", "ui/pages/review_queue.py"])
 def test_pages_show_error_when_api_is_down(ui_without_api, page):
     at = AppTest.from_file(MAIN, default_timeout=30).run()
     at.switch_page(page).run()
@@ -108,7 +116,9 @@ def test_pages_show_error_when_api_is_down(ui_without_api, page):
 
 def test_no_fake_processing_results_are_shown(ui_via_api):
     at = AppTest.from_file(MAIN, default_timeout=30).run()
-    pages = ["ui/pages/organizations.py", "ui/pages/demo_emails.py", "ui/pages/about.py"]
+    """Before any email is processed, no participation status may appear anywhere."""
+    pages = ["ui/pages/organizations.py", "ui/pages/demo_emails.py", "ui/pages/processing.py",
+             "ui/pages/review_queue.py", "ui/pages/about.py"]
     texts = [_texts(at)]
     for page in pages:
         at.switch_page(page).run()
