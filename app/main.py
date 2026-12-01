@@ -17,7 +17,8 @@ if str(PROJECT_ROOT) not in sys.path:  # `streamlit run` puts only app/ on sys.p
 import streamlit as st  # noqa: E402
 
 from app.ui.components.layout import (APP_NAME, PAGE_ABOUT, PAGE_DEMO_EMAILS,  # noqa: E402
-                                      PAGE_HOME, PAGE_ORGANIZATIONS, app_footer)
+                                      PAGE_HOME, PAGE_ORGANIZATIONS, PAGE_PROCESSING,
+                                      PAGE_REVIEW_QUEUE, app_footer)
 
 st.set_page_config(page_title=APP_NAME, page_icon=":material/mail:", layout="wide")
 
@@ -26,6 +27,8 @@ navigation = st.navigation(
         st.Page(PAGE_HOME, title="Ana səhifə", icon=":material/home:", default=True),
         st.Page(PAGE_ORGANIZATIONS, title="Təşkilatlar", icon=":material/apartment:"),
         st.Page(PAGE_DEMO_EMAILS, title="Demo e-poçtlar", icon=":material/mail:"),
+        st.Page(PAGE_PROCESSING, title="Emal vəziyyəti", icon=":material/sync:"),
+        st.Page(PAGE_REVIEW_QUEUE, title="Yoxlama növbəsi", icon=":material/rule:"),
         st.Page(PAGE_ABOUT, title="Sistem haqqında", icon=":material/info:"),
     ],
     position="top",

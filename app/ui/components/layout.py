@@ -20,7 +20,7 @@ WORD_JOINER = "\u2060"
 _AUTOLINK_WWW = re.compile(r"(?i)(w)(ww)")
 
 APP_NAME = "Tədbir İdarəetmə Agenti"
-APP_STAGE = "MVP təməli (Sprint 1)"
+APP_STAGE = "Emal nəticələri (Sprint 2)"
 
 # Badge colours supported by st.badge that the design system allows
 BADGE_COLORS = ("green", "orange", "gray", "blue", "red")
@@ -33,6 +33,8 @@ STATUS_NOT_READY = ("Hələ hazır deyil", "gray")
 PAGE_HOME = "ui/pages/home.py"
 PAGE_ORGANIZATIONS = "ui/pages/organizations.py"
 PAGE_DEMO_EMAILS = "ui/pages/demo_emails.py"
+PAGE_PROCESSING = "ui/pages/processing.py"
+PAGE_REVIEW_QUEUE = "ui/pages/review_queue.py"
 PAGE_ABOUT = "ui/pages/about.py"
 
 
@@ -85,8 +87,13 @@ def show_api_error(message: str) -> None:
 
 
 def synthetic_data_note() -> None:
-    st.info("Bütün demo məlumatlar **sintetikdir**. Heç bir məktub hələ avtomatik emal "
-            "edilmir və nəticələr bazaya yazılmır (Phase 5).", icon=":material/info:")
+    st.info("Bütün demo məlumatlar **sintetikdir**. Bu interfeys məktubları emal etmir — "
+            "yalnız bazada saxlanmış real emal nəticələrini göstərir.", icon=":material/info:")
+
+
+def read_only_note(message: str) -> None:
+    """States that a page only displays data and offers no actions (e.g. the review queue)."""
+    st.info(message, icon=":material/visibility:")
 
 
 def empty_state(message: str) -> None:

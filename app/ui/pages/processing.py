@@ -1,0 +1,94 @@
+"""Emal vəziyyəti — bazada saxlanmış məktublar və onların emal vəziyyəti (API vasitəsilə).
+
+Səhifə yalnız oxuyur: emal komanda sətrindən başladılır, interfeys heç nə emal etmir.
+Jurnalda yalnız addım, nəticə və vaxt göstərilir (API AI çıxışını və xəta mətnini vermir).
+"""
+
+from collections import Counter
+
+import streamlit as st
+
+from app.ui import api_client, labels
+from app.ui.components.layout import (PAGE_REVIEW_QUEUE, empty_state, page_header, plain_text,
+                                      show_api_error, status_badge)
+
+COLUMN_CONFIG = {
+    "ID": st.column_config.NumberColumn("ID", width="small"),
+    "Məktub": st.column_config.TextColumn("Məktub", width="small"),
+    "Vəziyyət": st.column_config.TextColumn("Vəziyyət", width="medium"),
+    "Göndərən": st.column_config.TextColumn("Göndərən", width="medium"),
+    "Mövzu": st.column_config.TextColumn("Mövzu", width="large"),
+    "Təşkilat": st.column_config.TextColumn("Təşkilat", width="small"),
+    "Uyğunlaşdırma": st.column_config.TextColumn("Uyğunlaşdırma", width="medium"),
+    "Alınıb": st.column_config.TextColumn("Alınıb", width="medium"),
+}
+DONE_STATES = {"APPLIED", "NO_CHANGE", "DUPLICATE_CONTENT"}
+ATTENTION_STATES = {"NEEDS_REVIEW", "FAILED"}
+
+
+def _show_email_detail(email_id: int) -> None:
+    with st.spinner("Məktub yüklənir…"):
+        detail = api_client.get_email(email_id)
+    if not detail.ok:
+        show_api_error(detail.error)
+        return
+    email = detail.data
+    status_badge(labels.processing_state(email["processing_state"]))
+    left, right = st.columns(2)
+    left.markdown(f"**Göndərən:** {plain_text(email['sender_email'])}  \n"
+                  f"**Mövzu:** {plain_text(email['subject'] or '(mövzu yoxdur)')}  \n"
+                  f"**Alınıb:** {labels.timestamp(email['received_at'])}")
+    duplicate = email["duplicate_of_email_id"]
+    right.markdown(f"**Təşkilat:** {plain_text(email['matched_organization_id'] or '—')}  \n"
+                   f"**Uyğunlaşdırma:** {labels.match_method(email['match_method'])}  \n"
+                   f"**Təkrarı olduğu məktub:** {duplicate if duplicate is not None else '—'}")
+
+    st.markdown("**Emal jurnalı**")
+    st.dataframe([{"Addım": labels.log_step(log["step"]), "Nəticə": labels.log_result(log["result"]),
+                   "Vaxt": labels.timestamp(log["created_at"])} for log in email["processing_logs"]],
+                 hide_index=True, width="stretch")
+    with st.expander("Məktubun mətni", icon=":material/mail:"):
+        with st.container(border=True):
+            st.text(email["body"])  # plain text: email content is never rendered as Markdown
+
+
+page_header("Emal vəziyyəti", "Bazada saxlanmış məktublar və onların emal vəziyyəti. "
+            "Səhifə yalnız nəticələri göstərir — məktubları emal etmir. Vaxtlar Bakı vaxtı ilə.")
+
+with st.spinner("Məktublar yüklənir…"):
+    result = api_client.list_emails()
+
+if not result.ok:
+    show_api_error(result.error)
+elif not result.data["items"]:
+    empty_state("Bazada hələ emal edilmiş məktub yoxdur. Məktublar emal edildikdən sonra "
+                "onların vəziyyəti burada görünəcək.")
+else:
+    items = result.data["items"]
+    states = Counter(item["processing_state"] for item in items)
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Məktublar", len(items), icon=":material/mail:", border=True)
+    col2.metric("Emal başa çatıb", sum(states[s] for s in DONE_STATES),
+                help="Nəticə yazılıb, dəyişiklik yoxdur və ya təkrar məktubdur",
+                icon=":material/task_alt:", border=True)
+    col3.metric("Yoxlama gözləyir", states["NEEDS_REVIEW"], icon=":material/flag:", border=True)
+    col4.metric("Alınmadı", states["FAILED"], icon=":material/error:", border=True)
+
+    st.dataframe(
+        [{"ID": item["email_id"], "Məktub": item["provider_message_id"],
+          "Vəziyyət": labels.processing_state(item["processing_state"])[0],
+          "Göndərən": item["sender_email"], "Mövzu": item["subject"] or "—",
+          "Təşkilat": item["matched_organization_id"] or "—",
+          "Uyğunlaşdırma": labels.match_method(item["match_method"]),
+          "Alınıb": labels.timestamp(item["received_at"])} for item in items],
+        hide_index=True, width="stretch", column_config=COLUMN_CONFIG)
+    if any(item["processing_state"] in ATTENTION_STATES for item in items):
+        st.page_link(PAGE_REVIEW_QUEUE, label="Yoxlama növbəsinə keç",
+                     icon=":material/rule:")
+
+    st.subheader("Məktubun təfərrüatları")
+    by_id = {item["email_id"]: item for item in items}
+    selected = st.selectbox("Məktub", list(by_id), format_func=lambda email_id: (
+        f"#{email_id} · {by_id[email_id]['provider_message_id']} · "
+        f"{labels.processing_state(by_id[email_id]['processing_state'])[0]}"))
+    _show_email_detail(selected)
