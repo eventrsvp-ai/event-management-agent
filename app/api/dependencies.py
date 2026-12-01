@@ -52,6 +52,23 @@ def get_db(settings: Settings = Depends(get_settings)) -> Iterator[sqlite3.Conne
         conn.close()
 
 
+def get_optional_db(
+    settings: Settings = Depends(get_settings),
+) -> Iterator[sqlite3.Connection | None]:
+    """Read an initialized database if present, without creating one."""
+    path = database_path(settings)
+    if not path.is_file():
+        yield None
+        return
+    conn = db.connect(path)
+    try:
+        if not database_ready(conn):
+            raise HTTPException(status_code=503, detail=DATABASE_NOT_READY)
+        yield conn
+    finally:
+        conn.close()
+
+
 def load_demo_emails(path: Path = DEMO_EMAILS_PATH) -> list[dict[str, Any]]:
     """Synthetic source emails only. ``expected_results.json`` is never read here."""
     with open(path, encoding="utf-8") as handle:

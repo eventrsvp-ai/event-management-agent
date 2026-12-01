@@ -28,6 +28,17 @@ def get_email_review_queue(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return queue
 
 
+def get_failed_email_queue(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    """List failed emails eligible for controlled reprocessing."""
+    rows = conn.execute(
+        "SELECT id AS email_id, source, provider_message_id, received_at, "
+        "matched_organization_id, match_method "
+        "FROM emails WHERE processing_state = 'FAILED' "
+        "ORDER BY julianday(received_at), id"
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 def get_organization_review_queue(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """List organizations flagged for review with current and version reasons."""
     rows = conn.execute(

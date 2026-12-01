@@ -26,9 +26,11 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 > ⚠️ **İstehsala (production) hazır deyil.** Yalnız lokal inkişaf üçün.
 
 - Server yalnız **`127.0.0.1`** (localhost) ünvanına bağlanır; Streamlit də eyni qaydada.
+- Host yoxlaması yalnız `127.0.0.1` və `localhost` dəyərlərinə icazə verir; digər `Host` başlıqları rədd edilir.
 - **Autentifikasiya yoxdur** (Login / Sign Up həyata keçirilməyib). Lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
 - **Təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite-a idxal olunur; təşkilat endpoint-ləri bazadan oxuyur.
-- **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır; endpoint-lər onları yalnız göstərir — **avtomatik emal edilmir**, bazaya yazılmır.
+- **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır. Emal yalnız CLI ilə başladılır; API emal etmir. Demo siyahısındakı `processed` ən azı bir demo məktub üçün avtomatik `STATE_CHANGE` qeydlərindən əlavə emal addımının bazada olduğunu bildirir.
+- Emal nəticələri, saxlanmış məktublar və baxış növbəsi yalnız oxuma endpoint-ləri ilə göstərilir.
 - **`data/demo/expected_results.json` yalnız testlər üçündür** və heç bir endpoint tərəfindən qaytarılmır.
 - **`POST /api/v1/analyze`** göndərilən bir məktubu analiz edir və **nəticəni saxlamır**.
 - **Real OpenAI inteqrasiyası yoxlanılmayıb** (layihənin açarı yoxdur).
@@ -39,7 +41,8 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 - Bütün cavablar JSON-dur (UTF-8).
 - Xəta formatı (404, 503): `{"detail": {"code": "...", "message": "..."}}` — `message` azərbaycan dilindədir.
 - Sorğu formatı səhvdirsə: FastAPI-nin standart `422` cavabı (`{"detail": [ ... ]}`, texniki, ingiliscə).
-- API heç vaxt biznes yeniləmələrini gizli tətbiq etmir; heç bir endpoint məktubu emal etmir.
+- API heç vaxt biznes yeniləmələrini gizli tətbiq etmir; HTTP endpoint-i emalı başlatmır.
+- Emal jurnallarında API yalnız addım, nəticə və vaxtı qaytarır; saxlanmış AI çıxışı və texniki xəta detalları qaytarılmır.
 - `data/demo/expected_results.json` (test üçün gözlənilən nəticələr) API-dən **heç vaxt** qaytarılmır.
 
 ## Endpoint-lər
@@ -52,6 +55,11 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 | GET | `/api/v1/demo/emails` | 10 sintetik demo məktub |
 | GET | `/api/v1/demo/emails/{provider_message_id}` | Bir demo məktub |
 | POST | `/api/v1/analyze` | Bir məktubun AI analizi (yalnız təklif) |
+| GET | `/api/v1/responses` | Cari cavabı olan təşkilatların cavabları |
+| GET | `/api/v1/responses/{organization_id}` | Cari cavab və versiya tarixçəsi |
+| GET | `/api/v1/emails` | Saxlanmış məktublar və emal vəziyyəti (mətnsiz) |
+| GET | `/api/v1/emails/{email_id}` | Məktub və təhlükəsiz emal jurnalı |
+| GET | `/api/v1/review-queue` | Əl ilə baxış tələb edən məktub və cavablar |
 
 Əlavə: `GET /` — sənəd linkləri olan kiçik JSON (`service`, `docs`, `redoc`, `openapi`, `health`).
 
@@ -113,7 +121,9 @@ SQLite bazasındakı dəvət olunmuş təşkilatlar (`app.db.list_organizations`
 ### GET `/api/v1/demo/emails`
 
 `data/demo/emails.json`-dakı 10 sintetik mənbə məktub. Yalnız mənbə sahələri
-qaytarılır; məktublar emal edilmir və bazaya yazılmır.
+qaytarılır. Bu endpoint emal etmir və bazaya yazmır. `processed` `true` olur,
+əgər ən azı bir demo məktub üçün avtomatik `STATE_CHANGE` qeydlərindən əlavə
+emal jurnalı addımı bazada varsa.
 
 **200:**
 ```json
@@ -142,6 +152,70 @@ qaytarılır; məktublar emal edilmir və bazaya yazılmır.
 ```json
 {"detail": {"code": "DEMO_EMAIL_NOT_FOUND", "message": "Demo məktub tapılmadı."}}
 ```
+
+### GET `/api/v1/responses`
+
+Cavabı olan təşkilatların cari cavab versiyalarını qaytarır. Cavabı olmayan
+təşkilatlar siyahıya daxil edilmir. Cavabda status, nümayəndələr, baxış
+bayraqları, `contact_email` (dəvət ünvanı) və `response_sender_email`
+(mənbə məktubunun göndəricisi) var.
+
+**200:**
+```json
+{
+  "total": 1,
+  "items": [{
+    "organization_id": "ORG-001",
+    "version_number": 1,
+    "status": "CONFIRMED",
+    "contact_email": "info@xezer-reqemsal.example.test",
+    "response_sender_email": "director@xezer-reqemsal.example.test",
+    "needs_manual_review": false,
+    "representatives": []
+  }]
+}
+```
+
+### GET `/api/v1/responses/{organization_id}`
+
+Cari cavabı və bütün dəyişməz versiyaları (`history`, köhnədən yeniyə)
+qaytarır. Təşkilat olmadıqda `ORGANIZATION_NOT_FOUND`, cavab hələ
+yaradılmadıqda `RESPONSE_NOT_FOUND` kodlu `404` qaytarılır.
+
+### GET `/api/v1/emails`
+
+Bazada saxlanmış məktubları və onların `processing_state` vəziyyətini
+qaytarır. Siyahıda məktubun `body` sahəsi yoxdur.
+
+**200:**
+```json
+{
+  "total": 1,
+  "items": [{
+    "email_id": 1,
+    "source": "demo",
+    "provider_message_id": "demo-001",
+    "sender_email": "info@xezer-reqemsal.example.test",
+    "received_at": "2026-11-02T09:15:00+04:00",
+    "processing_state": "APPLIED"
+  }]
+}
+```
+
+### GET `/api/v1/emails/{email_id}`
+
+Tək məktubu, onun mətnini və emal jurnalının təhlükəsiz metadatasını
+qaytarır. Jurnalda yalnız `step`, `result` və `created_at` sahələri göstərilir;
+AI çıxışı və texniki xəta detalları API-yə daxil edilmir. Məktub olmadıqda
+`EMAIL_NOT_FOUND` kodlu `404` qaytarılır.
+
+### GET `/api/v1/review-queue`
+
+P5.11 oxuma modelindən baxış tələb edən məktubları (`emails`), təşkilat
+cavablarını (`organizations`) və uğursuz emalları (`failed`) qaytarır.
+`total` hər üç növbədəki elementlərin cəmidir. `failed` siyahısı yenidən emal
+üçün baxıla bilən `FAILED` məktubları ehtiva edir; texniki xəta detalları
+göstərilmir. Bu endpoint baxış vəziyyətini dəyişmir.
 
 ### POST `/api/v1/analyze`
 

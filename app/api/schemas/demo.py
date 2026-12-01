@@ -21,5 +21,8 @@ class DemoEmail(BaseModel):
 class DemoEmailList(BaseModel):
     total: int
     synthetic: bool = Field(True, description="Bütün məktublar sintetikdir (real deyil).")
-    processed: bool = Field(False, description="Məktublar emal edilməyib və bazaya yazılmayıb.")
+    processed: bool = Field(
+        description="Ən azı bir demo məktub üçün STATE_CHANGE olmayan emal jurnalı addımı bazada mövcuddur.",
+        examples=[True],
+    )
     items: list[DemoEmail]
