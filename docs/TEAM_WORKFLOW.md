@@ -1,8 +1,11 @@
 # Komanda iş qaydaları — Tədbir İdarəetmə Agenti
 
-Bu sənəd beş nəfərlik komandanın repozitoriyada təhlükəsiz və ardıcıl
-işləməsi üçün qaydaları təsvir edir. Rolların bölgüsü və qalan yol xəritəsi
-komanda ilə sonra razılaşdırılacaq.
+Bu sənəd komandanın repozitoriyada təhlükəsiz və ardıcıl işləməsi üçün
+qaydaları təsvir edir. Phase 5–7 əsas implementasiyasına Layihə Rəhbəri
+Codex ilə rəhbərlik edir. Digər üzvlər uyğun olduqda review və dəstək verə
+bilərlər, lakin onların mövcudluğu əsas iş axınının kritik asılılığı deyil.
+Cari sıra: P5.18, Phase 6, sonra Phase 7 planının Layihə Rəhbərinə təqdimatı.
+Phase 8–12 ayrıca təsdiqədək bu icra əhatəsinə daxil deyil.
 
 > **Vacib:** bu qaydalar tövsiyədir. GitHub-da branch protection, CI və
 > əməkdaşların dəvəti hələ qurulmayıb — bunları layihə sahibi edir.
@@ -101,9 +104,12 @@ Nümunələr: `feat: add organization matching`, `fix: reject duplicate JSON key
    (`.github/pull_request_template.md`).
 3. PR-da göstərin: mərhələ, əhatə dairəsi, edilən testlər, sənəd
    yeniləmələri, təhlükəsizlik qeydləri.
-4. Ən azı **bir review** (layihə rəhbəri — Member 1) və əgər başqa
-   modula toxunursa, həmin modulun sahibinin review-u lazımdır.
-5. Review şərhləri həll edildikdən sonra merge edilir.
+4. Layihə Rəhbəri arxitektura, scope və yekun qəbul üzrə səlahiyyətlidir.
+   Müəllif öz PR-ına müstəqil approval vermiş sayılmır; Codex də özünü
+   müstəqil reviewer kimi qəbul etmir. Digər üzvlərin review-u faydalıdır,
+   lakin əlçatanlıqları Phase 5–7 core işi bloklamır.
+5. Review şərhləri həll edildikdən və yoxlama nəticələri qeyd edildikdən sonra
+   merge edilir.
 
 ## 7. Code review gözləntiləri
 
@@ -121,6 +127,7 @@ Review konkret olmalıdır: fayl, sətir, səbəb, tövsiyə.
 ## 8. PR-dan əvvəl mütləq yoxlamalar
 
 ```powershell
+$env:RUN_LIVE_OPENAI_TESTS = "0"
 python -m pytest -q
 ```
 ```powershell
@@ -133,9 +140,12 @@ git diff --check
 python -m streamlit run app/main.py
 ```
 
-Son əmrdən sonra `http://localhost:8501` açılmalıdır. Nəticələri PR-a yazın.
-Real OpenAI testləri yalnız açar olduqda işləyir — atlanıbsa, bunu açıq
-qeyd edin; mock testləri live yoxlama kimi təqdim etməyin.
+Tətbiqi əl ilə başladarkən `DATABASE_PATH`-i `$env:TEMP` altındakı ayrıca
+disposable SQLite faylına yönəldin; mövcud istifadəçi bazasını yoxlama üçün
+istifadə etməyin. API və Streamlit-i yalnız `127.0.0.1`-ə bağlayın. Nəticələri
+PR-a yazın. Real OpenAI testlərini yalnız açıq şəkildə aktivləşdirin və real
+uğurlu sorğu olmadan live yoxlama iddiası irəli sürməyin. Mock testləri live
+yoxlama deyil.
 
 ## 9. Merge qaydası
 

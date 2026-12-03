@@ -7,10 +7,9 @@ imtina etdikdə imtina (səbəbi yazılıbsa, səbəbi ilə) qeydə alınır. N�
 yekun təyinatı Google Drive-dakı müəyyən qovluqda saxlanan Google Sheets
 cədvəlidir (hələ hazır deyil).
 
-> **Cari vəziyyət (2026-11-27):** Phase 0–3 tamamlanıb. Phase 4 (AI Email
-> Analyzer) həyata keçirilib və layihə sahibinin yekun qəbulunu gözləyir.
-> Sprint 1 təməli (FastAPI API + Streamlit Home səhifəsi) həyata keçirilib və
-> lokal yoxlanılıb, sahibin baxışını gözləyir. Phase 5 və sonrakılar başlanmayıb.
+> **Cari vəziyyət (2026-12-03):** Phase 5 emal axını `main`-də tətbiq edilib.
+> P5.18 texniki yoxlamaları tamamlanıb; rəsmi Phase 5 qəbulu Layihə
+> Rəhbərinin qərarını gözləyir. Phase 6 işinə ayrıca açıq icazə ilə başlanıb.
 > Ətraflı: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## 1. Hazırkı imkanlar
@@ -20,15 +19,16 @@ cədvəlidir (hələ hazır deyil).
 | SQLite bazası: 6 cədvəl, dəyişdirilə bilməyən tarixçə, təşkilatların idxalı | ✅ hazırdır, test olunub |
 | AI Email Analyzer: bir məktubu OpenAI ilə analiz edir, **yalnız təklif** qaytarır | 🟡 hazırdır, saxta müştəri ilə test olunub; **real API ilə yoxlanılmayıb** |
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
-| Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Sistem haqqında | ✅ hazırdır, test olunub (desktop və mobil) |
-| Məktubların avtomatik emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, bazaya yazma) | ❌ Phase 5 |
+| Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
+| Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 qəbul yoxlamaları davam edir |
 | Google Drive / Sheets | ❌ Phase 6 |
-| Tam panel və əl ilə yoxlama | ❌ Phase 7 |
+| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | ❌ Phase 7; hazırkı yoxlama növbəsi yalnız oxuma üçündür |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
 
-10 demo məktub **sintetikdir**: API və interfeys onları göstərir, lakin heç
-biri emal edilmir və bazaya yazılmır.
+10 demo məktub sintetikdir. API və interfeys mənbə məktublarını göstərir;
+`python -m app.process_demo` isə onları real Phase 5 axınından keçirib SQLite-a
+yazır. `expected_results.json` yalnız test oracle-ıdır və emal zamanı oxunmur.
 
 ## 2. Texnologiyalar
 
@@ -56,8 +56,8 @@ Brauzer ─► Streamlit (127.0.0.1:8501)  — Ana səhifə, Təşkilatlar, Demo
       təşkilatlar          yalnız oxuma         yalnız təklif, bazaya yazmır
 ```
 
-Planlaşdırılan (hələ yoxdur): Phase 5 emal axını (`app/agent.py`), Phase 6
-Google Sheets (`app/sheets.py`), Phase 9 Gmail. Ətraflı:
+Tətbiq edilmiş: Phase 5 emal axını (`app/agent/`) və demo CLI. Planlaşdırılan
+(hələ yoxdur): Phase 6 Google Sheets və Phase 9 Gmail. Ətraflı:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 4. Qovluq strukturu
@@ -70,8 +70,10 @@ event-management-agent/
 │   ├── db.py               # SQLite qatı (Phase 3)
 │   ├── analyzer.py         # AI Email Analyzer (Phase 4)
 │   ├── bootstrap.py        # bazanın hazırlanması (idempotent)
+│   ├── process_demo.py     # demo məktubların Phase 5 emalı
+│   ├── agent/              # qəbul, dublikat, uyğunlaşdırma, yoxlama, yeniləmə, tarixçə
 │   ├── api/                # FastAPI: main.py, dependencies.py, routes/, schemas/
-│   └── ui/                 # Streamlit: api_client.py, components/, pages/
+│   └── ui/                 # Streamlit: API client, components, six pages
 ├── data/demo/              # 7 təşkilat, 10 sintetik məktub, test üçün gözlənilən nəticələr
 ├── docs/                   # tələblər, arxitektura, qərarlar, status, API
 ├── tests/                  # oflayn pytest testləri
@@ -114,13 +116,15 @@ Copy-Item .env.example .env
 
 | Dəyişən | Təyinat |
 |---------|---------|
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Yalnız real AI analizi üçün. Layihənin açarı hələ verilməyib |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Real AI analizi üçün; mövcudluğu mühitdən yoxlanılmalıdır |
 | `DATABASE_PATH` | SQLite faylı (default `data/event_agent.db`) |
 | `API_BASE_URL` | Streamlit-in müraciət etdiyi API (default `http://127.0.0.1:8000`) |
 | `GOOGLE_SERVICE_ACCOUNT_FILE`, `GOOGLE_SHEET_ID` | Phase 6 üçün |
 
-OpenAI açarı **lazım deyil**: Ana səhifə, health, təşkilatlar, demo
-məktublar, Swagger və bütün testlər üçün. `.env` commit edilmir.
+OpenAI açarı Ana səhifə, health, təşkilatlar, demo məktublar, Swagger və
+offline testlər üçün lazım deyil. Live analyzer testləri yalnız
+`RUN_LIVE_OPENAI_TESTS=1` və açar/model təyin edildikdə işləyir. `.env` commit
+edilmir.
 
 ## 7. Bazanın hazırlanması
 
@@ -162,20 +166,19 @@ azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-Son nəticə (2026-11-27): **334 passed, 9 skipped**. Bütün testlər oflayndır.
+2026-12-03, Python 3.13, dedicated acceptance worktree: **821 passed,
+9 skipped** (`RUN_LIVE_OPENAI_TESTS=0`; nine live OpenAI tests skipped).
+The full command and other fresh verification results are in
+[docs/P5_18_ACCEPTANCE_REPORT.md](docs/P5_18_ACCEPTANCE_REPORT.md).
 
 | Fayl | Nə yoxlanılır | Say |
 |------|---------------|-----|
-| `test_config.py`, `test_app_startup.py` | Konfiqurasiya, interfeysin başlanğıcı | 5 + 1 |
-| `test_demo_dataset.py` | Demo dəstin bütövlüyü | 38 |
-| `test_db.py` | SQLite qatı | 84 |
-| `test_analyzer.py` | Analyzer (saxta OpenAI müştərisi) | 138 + 9 live |
-| `test_api.py`, `test_api_organizations.py`, `test_api_demo.py`, `test_api_analyzer.py` | API endpoint-ləri, Swagger, xətalar | 7 + 7 + 5 + 30 |
-| `test_bootstrap.py` | Bazanın hazırlanması | 5 |
-| `test_ui.py` | Səhifələr, naviqasiya, API müştərisi | 14 |
+| Phase 5 | Pipeline, matching, update rules, state transitions, retry, API/UI read models, CLI, E2E fixtures, security | 821 passed; 9 live OpenAI tests skipped |
+| Live OpenAI | `tests/test_analyzer.py`-də canlı smoke testlər | Yalnız ayrıca aktivləşdirilərsə; uğurlu real sorğu olmadan live yoxlama sayılmır |
 
-9 "skipped" — real OpenAI testləri; yalnız `RUN_LIVE_OPENAI_TESTS=1` və
-açar/model təyin edildikdə işləyir. Onlar atlanıbsa, real API yoxlanılmayıb.
+Standart yoxlamada `RUN_LIVE_OPENAI_TESTS=0` saxlayın. Test nəticəsini
+dəyişdirmədən qeyd edin; fake analyzer ilə E2E testləri real OpenAI nəticəsi
+və ya model dəqiqliyi barədə sübut deyil.
 
 ## 11. Demo məlumat dəsti
 
@@ -191,10 +194,10 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 > üçün MVP təməlidir.
 
 - **Demo təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite bazasına idxal olunur.
-- **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır: API və interfeys onları göstərir, lakin **avtomatik emal edilmir** və bazaya yazılmır.
+- **10 demo məktub** `data/demo/emails.json`-dan `app.process_demo` vasitəsilə emal edilir; API emalı başlatmır. CLI-nin işlədilməsi SQLite-a yazır.
 - **`data/demo/expected_results.json` yalnız testlər üçündür** (etalon); API və interfeysdə göstərilmir.
 - **`POST /api/v1/analyze`** göndərilən **bir** məktubu analiz edir və təklifi qaytarır; **nəticəni saxlamır**, təşkilatı uyğunlaşdırmır, dublikat yoxlamır.
-- **Real OpenAI inteqrasiyası yoxlanılmayıb**: layihənin API açarı yoxdur; sxemin real API tərəfindən qəbulu və modelin dəqiqliyi naməlumdur.
+- **Real OpenAI inteqrasiyası və model dəqiqliyi təsdiqlənməyib.** Fixture və mock testləri bu yoxlamanı əvəz etmir; real uğurlu sorğu qeydə alınmayınca live yoxlama iddiası irəli sürülmür.
 - **Swagger UI və ReDoc** öz JavaScript/CSS fayllarını internetdəki CDN-dən yükləyir — **internet bağlantısı tələb olunur** (`/openapi.json` internetsiz də işləyir).
 - **API və Streamlit yalnız `127.0.0.1`-ə (localhost) bağlanır** — yalnız lokal inkişaf üçün.
 - **Autentifikasiya (Login / Sign Up) həyata keçirilməyib.** Sistemi lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
@@ -202,7 +205,8 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 
 ## 13. Məxfilik və təhlükəsizlik
 
-- Açarlar yalnız `.env`-də; `.env`, `credentials/` və baza faylları Git-ə düşmür.
+- Konfiqurasiya dəyərləri mühit dəyişənləri ilə oxunur; `.env` lokal inkişaf
+  üçün nümunədir. `.env`, `credentials/` və baza faylları Git-ə düşməməlidir.
 - OpenAI açarı interfeysə ötürülmür; API xətalarında texniki detallar göstərilmir.
 - Məktub məzmunu etibarsız məlumatdır; interfeysdə adi mətn kimi göstərilir.
 - OpenAI sorğuları `store=False` ilə göndərilir; bu, OpenAI-nin heç nə saxlamamasına zəmanət vermir (sui-istifadə monitorinqi jurnalları 30 günə qədər). Ətraflı: ARCHITECTURE §9a.
@@ -214,14 +218,16 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md) | İcra statusu (yeganə mənbə) |
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | Tələblər |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arxitektura, AI sxemi (§5.1), API və frontend (§9b) |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Qərarlar A1–A9, D1–D12 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Qərarlar A1–A9, D1–D13 və implementasiya qeydləri |
 | [docs/API.md](docs/API.md) | Endpoint-lərin təsviri |
+| [docs/PHASE_5_WORKFLOW_DESIGN.md](docs/PHASE_5_WORKFLOW_DESIGN.md) | Phase 5-in təsdiqlənmiş axını və tətbiq qeydləri |
 | [docs/SPRINT_1_FOUNDATION.md](docs/SPRINT_1_FOUNDATION.md) | Sprint 1 tələbləri və nəticələri |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
-Phase 4-dən sonrakı yol xəritəsi və komanda rollarının bölgüsü komanda ilə
-birlikdə sonra hazırlanacaq.
+Prioritet ardıcıllıq: P5.18 texniki yoxlaması və Layihə Rəhbərinin Phase 5
+qəbulu, sonra Phase 6 Google Sheets, sonra Phase 7 panel və əl ilə yoxlama.
+Phase 8–12 bu işlərin əhatəsinə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 

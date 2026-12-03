@@ -1,7 +1,8 @@
 # Technical Decisions — Event Management Agent
 
-Phase 0 document. Last updated: 2026-11-27 (D11–D13 added; Phase 4 awaiting
-final owner acceptance).
+Last updated: 2026-12-03. D1–D13 remain the approved architecture and business
+decisions. P5.1 was approved on 2026-11-28 in Issue #8. P5.18 verification and
+formal Phase 5 acceptance are still pending; this status note is not acceptance.
 
 ## Approved by the project owner
 
@@ -90,13 +91,15 @@ Allowed values:
 | Errors | 13 stable codes with Azerbaijani user messages; English technical detail redacted (`app.db.redact_text`), ≤ 2,000 characters; API keys never exposed. |
 | Privacy | `store=False` disables Responses API application-state storage; it does not guarantee non-retention. Standard abuse-monitoring logs may retain prompts and responses up to 30 days. API data is not used for training by default. Zero Data Retention / Modified Abuse Monitoring require separate approval and configuration and are not enabled or assumed. Data sent is minimized (subject, body, minimal one-organization context). |
 | Tests | Standard suite uses a fake client (request construction and response handling, not model accuracy). Live smoke test runs only with `RUN_LIVE_OPENAI_TESTS=1` plus configured key and model; otherwise skipped and never reported as verified. |
-| Boundary | Phase 5 owns orchestration, organization matching (including choosing the context's organization), duplicate detection, §5.4 business validation, merging and all database writes. |
+| Boundary | Phase 5 owns orchestration, organization matching (including choosing the context's organization), duplicate detection, §5.4 business validation, merging and all database writes. These responsibilities are implemented in `app/agent/`; P5.18 verifies the implementation and documentation. |
 
 ## D12 — HTTP API and frontend foundation (Sprint 1, 2026-11-27)
 
-Implemented on the owner's instruction for the Sprint 1 specification; part of
-the foundation handed to the team and awaiting owner review. Business rules,
-the §5.1 schema and the database schema are unchanged.
+Implemented on the owner's instruction for the Sprint 1 specification and
+preserved as the API/frontend foundation. The review status in this dated
+decision record describes the state when D12 was written on 2026-11-27; it is
+not a statement about current Phase 5 acceptance. Business rules and the §5.1
+analyzer schema were not changed by D12.
 
 | Topic | Decision |
 |-------|----------|
@@ -104,19 +107,20 @@ the §5.1 schema and the database schema are unchanged.
 | Structure | `app/api/` (`main.py`, `dependencies.py`, `routes/`, `schemas/`); application `app.api.main:app`. |
 | Versioning | All endpoints under `/api/v1`. |
 | Documentation | Swagger UI `/docs`, ReDoc `/redoc`, OpenAPI `/openapi.json`; Azerbaijani summaries and descriptions; Pydantic request/response models with examples. |
-| Endpoints | `GET /health`, `GET /organizations`, `GET /organizations/{id}`, `GET /demo/emails`, `GET /demo/emails/{id}`, `POST /analyze` (see `docs/API.md`). |
-| Boundaries | Organizations come from SQLite via `app.db` helpers. Demo emails come from `data/demo/emails.json`, source fields only; `expected_results.json` is never exposed; nothing is ingested. `/analyze` wraps `analyze_email` only: no matching, duplicates, database writes, state changes, versions or merges (Phase 5). |
+| Initial Sprint 1 endpoints | `GET /health`, `GET /organizations`, `GET /organizations/{id}`, `GET /demo/emails`, `GET /demo/emails/{id}`, `POST /analyze` (see current `docs/API.md` for the expanded API). |
+| Boundaries | Organization and demo source endpoints are read-only; `expected_results.json` is never exposed. `/analyze` still wraps `analyze_email` only: it does not run the Phase 5 pipeline. The separate Phase 5 CLI ingests and processes demo messages. |
 | Errors | `{"detail": {"code", "message"}}` with Azerbaijani messages; analyzer errors map to HTTP 400/422/429/502/503/504 with the `AnalyzeResponse` body; technical `error_detail` is not returned. |
 | Bootstrap | `python -m app.bootstrap`: `init_db` + `import_organizations` (idempotent); never ingests emails or creates responses. API endpoints never create a database. |
-| Frontend | Streamlit stays the frontend: `st.navigation` with four pages (top navigation, collapses on mobile), `app/ui/api_client.py` (HTTPX, non-secret `API_BASE_URL`), native components, theme in `.streamlit/config.toml`. UI pages never import `app.db` or `app.analyzer`; the OpenAI key never reaches the UI. |
+| Frontend | Streamlit stays the frontend: `st.navigation`, `app/ui/api_client.py` (HTTPX, non-secret `API_BASE_URL`), native components, theme in `.streamlit/config.toml`. The original D12 foundation had four pages; Phase 5 added processing-status and read-only review-queue pages. UI pages never import `app.db` or `app.analyzer`; the OpenAI key never reaches the UI. |
 | Authentication | **None** in the local MVP — no Login/Sign Up (no approved requirement). Must be designed and approved before any exposure beyond local development. |
 | Local security | API and Streamlit bind to `127.0.0.1`; no CORS middleware (the UI calls the API server-side); Streamlit usage statistics off; developer toolbar minimal; no logging of secrets or email bodies by the application. |
 | Tests | All offline: API via `TestClient` with temporary databases and a fake analyzer client; UI via Streamlit `AppTest` routed in-process to the real API. |
 
-## D13 — Preliminary candidate selection vs final matching (2026-11-27)
+## D13 — Preliminary candidate selection vs final matching (approved 2026-11-28)
 
-Architectural clarification of D5 / D11 for Phase 5 (documented only; no
-code yet). Details: ARCHITECTURE §2a.
+Architectural clarification of D5 / D11, approved with the Phase 5 workflow
+in Issue #8. Implemented in `app/agent/matching.py` and orchestrated by
+`app/agent/pipeline.py`. Details: ARCHITECTURE §2a.
 
 | Step | Rule |
 |------|------|
@@ -125,6 +129,15 @@ code yet). Details: ARCHITECTURE §2a.
 | After analysis | Final identity (consistent `organization.name`) and invitation association are validated, with §5.4. |
 | Persistence | No final match is stored before validation; `assign_email_match` only after success. |
 | Failure | Unmatched, inconsistent or ambiguous → manual review; current response unchanged. |
+
+## Phase 5 implementation record (P5.18 verification in progress)
+
+This is an implementation-status record, not a new architecture decision or
+formal Phase 5 acceptance. The approved workflow is implemented across
+`app/agent/` and `app/process_demo.py`; read-only processing endpoints and
+Streamlit status/review views are also present. P5.18 records fresh
+verification separately. Real OpenAI behavior and accuracy remain unverified
+unless a successful live request is explicitly recorded.
 
 ## Superseded
 

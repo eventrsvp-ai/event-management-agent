@@ -1,6 +1,6 @@
 # Phase 5 — Email Processing Workflow Design
 
-**Status:** Proposed for Project Lead review as part of P5.1  
+**Status:** Approved by the Project Lead on 2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete; formal Phase 5 acceptance remains with the Project Lead.
 **Scope:** Phase 5 only; based on the approved requirements and decisions D1–D13 in `docs/DECISIONS.md` and `docs/ARCHITECTURE.md`.
 
 ## 1. Goal
@@ -82,7 +82,7 @@ No preliminary candidate or AI result may be persisted as a final organization m
 
 ## 4. Module structure
 
-**Proposed decision:** use an `app/agent/` package rather than a single growing `app/agent.py` module. The Phase 5 work is split into independent components assigned to different contributors; separate modules reduce merge conflicts and make the business rules independently testable. The package exposes a small public facade from `app/agent/__init__.py`.
+**Approved and implemented:** use the `app/agent/` package rather than a single growing `app/agent.py` module. Separate modules make business rules independently testable. The Project Lead owns the core implementation with Codex; collaborator availability is not a Phase 5 critical-path dependency. The package exposes its public facade from `app/agent/__init__.py`.
 
 ```text
 app/
@@ -110,7 +110,7 @@ app/
       processing.py   Phase 5 API response models
 ```
 
-The exact helper signatures may be refined by their issue owners after P5.1 approval, but the public orchestration contract should remain stable:
+The implemented helper contracts and public orchestration interface are defined in the modules below; this table is a responsibility map, not an active assignment schedule:
 
 - `process_email(email: IncomingEmail, *, conn, settings=None, client=None) -> ProcessingResult`
 - `IncomingEmail` carries the source fields already present in `data/demo/emails.json`.
@@ -142,7 +142,7 @@ Special cases:
 - There are no automatic background retries in Phase 5. The analyzer keeps only its already-approved SDK retry behavior (D11); retrying a stored `FAILED` email is explicit and controlled by P5.12.
 - A state transition must be checked before calling `db.set_processing_state`. Illegal transitions raise a typed workflow error and write no state-change row. The DB trigger remains the only writer of `STATE_CHANGE` logs.
 
-The transition table is the basis for P5.4 and must be approved by the Project Lead before implementation.
+The transition table was approved with P5.1 (Issue #8) and is enforced by `app/agent/states.py`. No database schema migration was made for the state guard.
 
 ## 6. Analyzer and validation error policy
 
@@ -194,12 +194,12 @@ No schema migration is required by the current design.
 
 ## 9. API and execution boundary
 
-- The ten-email demo runner is a command-line operation (proposed entry point: `python -m app.process_demo`), processes emails by the instant of timezone-aware `received_at`, and prints a truthful Azerbaijani summary.
+- The ten-email demo runner is `python -m app.process_demo`; it processes emails by the instant of timezone-aware `received_at` and prints an Azerbaijani summary.
 - No fake-analyzer mode is exposed by the demo command. Tests may inject a fake analyzer/client. Without real OpenAI configuration, the real command reports the corresponding failure; it must not fabricate successful results.
 - P5.14 adds only the read-only result endpoints described in that issue (responses, stored emails/processing details, and review queue). It does not add an HTTP processing trigger.
 - Rationale: D12 explicitly states that the current API has no authentication and is local-only. Processing is initiated by the CLI in Phase 5; adding a write/trigger endpoint requires a separately approved security design.
 - Existing `POST /api/v1/analyze` remains proposal-only and must not ingest emails, update state, match organizations, or write responses.
-- P5.15 consumes read-only API results and is blocked until the design-system PR is merged and P5.14 is complete.
+- P5.15 consumes read-only API results. Its historical prerequisites (design-system PR #1 and P5.14) are integrated in the current `main` snapshot.
 
 ## 10. Component ownership / issue mapping
 
@@ -224,11 +224,12 @@ No schema migration is required by the current design.
 | P5.17 / #24 | Security and robustness tests | #17 |
 | P5.18 / #25 | Documentation, full verification, final acceptance | #19, #21–#24 |
 
-P5.2, P5.4, P5.6, P5.7, and P5.9 may proceed in parallel after this design is approved. P5.3 and P5.5 require #9; P5.8 requires #12. P5.10 is the integration gate.
+The dependency column records the historical implementation order. The Phase 5 components and integration tasks are present in the current `main`; P5.18 remains the technical documentation/verification gate.
 
-## 11. Decisions requiring Project Lead confirmation
+## 11. P5.1 decisions approved by the Project Lead
 
-The following choices are proposed for approval in P5.1:
+The following workflow decisions were approved in P5.1 (Issue #8, 2026-11-28)
+and implemented in Phase 5:
 
 1. **Module layout:** approve the `app/agent/` package above, replacing the earlier `app/agent.py` placeholder in ARCHITECTURE §1a/§11.
 2. **Evidence comparison:** use exact verbatim substring matching, as ARCHITECTURE §5.4 already states; no normalization.
@@ -236,12 +237,9 @@ The following choices are proposed for approval in P5.1:
 4. **Processing trigger:** CLI only in Phase 5; no new HTTP write/trigger endpoint while the API remains unauthenticated.
 5. **Fake analyzer:** fake clients are allowed in automated tests only; no fake success mode in the demo command.
 
-## 12. P5.1 acceptance checklist
+## 12. P5.1 approval record and P5.18 boundary
 
-- [ ] Project Lead approves the workflow order and component boundaries.
-- [ ] Project Lead approves the module layout.
-- [ ] Project Lead approves the processing-state transition table.
-- [ ] Project Lead approves the analyzer error policy.
-- [ ] Project Lead approves the CLI-only processing trigger and test-only fake analyzer.
-- [ ] The design is linked from Issue #8 and reviewed by the owners of the dependent backend/API/QA tasks.
-- [ ] No application source code, database schema, or runtime behavior is changed by P5.1.
+Issue #8 records the Project Lead's P5.1 approval on 2026-11-28. This design
+approval is distinct from P5.18 and formal Phase 5 acceptance. P5.18 must
+verify the current documents and fresh technical checks; it must not mark the
+phase formally accepted or close Issue #25 without the Project Lead's decision.
