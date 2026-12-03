@@ -439,11 +439,16 @@ the relevant version.
   metadata, and the first worksheet's header structure. It uses the Sheets
   read-only OAuth scope, does not require or access SQLite, and issues no write
   requests.
-- `python -m app.sync_sheets` previews the target worksheet and planned insert /
-  update counts by default, without writing. `--confirm-write` is required to
-  apply the plan. It reads current responses from SQLite and never triggers
-  email processing or changes the database. Sync is not exposed as an HTTP
-  endpoint.
+- `python -m app.sync_sheets` previews the target spreadsheet/worksheet and
+  exact insert/update operations by default, without writing. It prints
+  organization ID/name, operation, target row, changed column names and a
+  deterministic SHA-256 plan fingerprint; contact values are not printed.
+  Writing requires a separate invocation with both `--confirm-write` and
+  `--expected-fingerprint <fingerprint>`. The CLI recomputes source rows,
+  worksheet contents and target identity before applying; a mismatch aborts.
+  `--confirm-write` alone is rejected. It reads current responses from SQLite
+  and never triggers email processing or changes the database. Sync is not
+  exposed as an HTTP endpoint.
 - The service account must be able to read metadata for the configured Drive
   folder and spreadsheet, and edit the spreadsheet. The spreadsheet's parent
   folder must match `GOOGLE_DRIVE_FOLDER_ID`.
@@ -460,7 +465,11 @@ the relevant version.
 - Representatives beyond two are not shown in the sheet; they are preserved
   in SQLite and the row's review reasons show `MORE_THAN_TWO_REPRESENTATIVES`.
 - Existing rows are matched by the unique organization ID in column A. New
-  rows are appended; existing rows are updated only in the managed A:V range.
+  rows are appended with automatic retries disabled because append is not
+  idempotent. If an append succeeds remotely but its response is lost, the
+  next preview rereads the sheet and plans an update for that existing ID.
+  Idempotent reads, updates and batch updates retain bounded retries. Existing
+  rows are updated only in the managed A:V range.
   Duplicate IDs, keyless nonempty rows, or unexpected headers abort before
   data writes. Unknown rows and columns beyond V are preserved. No delete or
   clear request is issued.

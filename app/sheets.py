@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
 from pathlib import Path
+import re
 from threading import Lock
 from typing import Any
 
@@ -74,6 +78,14 @@ class SheetsApiError(SheetsSyncError):
     pass
 
 
+class SheetsPlanError(SheetsSyncError):
+    pass
+
+
+class SheetsPlanMismatchError(SheetsPlanError):
+    pass
+
+
 @dataclass(frozen=True)
 class SyncResult:
     inserted: int
@@ -90,11 +102,25 @@ class ConnectionCheck:
 
 
 @dataclass(frozen=True)
+class SyncOperation:
+    organization_id: str
+    organization_name: str
+    action: str
+    target_row: int
+    changed_fields: tuple[str, ...]
+    values: tuple[Any, ...] = field(repr=False)
+
+
+@dataclass(frozen=True)
 class SyncPreview:
+    spreadsheet_title: str
     worksheet_title: str
+    worksheet_id: int | None
     initialize_header: bool
     inserted: int
     updated: int
+    actions: tuple[SyncOperation, ...] = field(repr=False)
+    fingerprint: str
 
 
 _SYNC_LOCK = Lock()
@@ -109,13 +135,13 @@ def _safe_api_error(exc: Exception) -> SheetsApiError:
         status == 403 and any(token in content for token in (b"rateLimitExceeded", b"userRateLimitExceeded"))
     )
     if rate_limited:
-        message = "Google API rate limit was reached after retry attempts."
+        message = "Google API rate limit was reached."
     elif status == 403:
         message = "Google API access was denied; verify service-account sharing and API scopes."
     elif status == 404:
         message = "The configured Google Drive folder or spreadsheet was not found."
     elif isinstance(status, int) and status >= 500:
-        message = "Google API is temporarily unavailable after retry attempts."
+        message = "Google API is temporarily unavailable."
     else:
         message = "Google API request failed; provider response details were suppressed."
     return SheetsApiError(message)
@@ -173,9 +199,9 @@ def validate_configuration(settings: Settings) -> Path:
     return credential_path
 
 
-def _execute(request):
+def _execute(request, *, num_retries: int = MAX_RETRIES):
     try:
-        return request.execute(num_retries=MAX_RETRIES)
+        return request.execute(num_retries=num_retries)
     except Exception as exc:
         # Do not relay Google HttpError content, which can contain request data.
         raise _safe_api_error(exc) from None
@@ -185,6 +211,7 @@ def _sheet_metadata(drive, sheets, settings: Settings) -> tuple[str, dict[str, A
     folder = _execute(drive.files().get(
         fileId=settings.google_drive_folder_id,
         fields="id,mimeType,trashed",
+        supportsAllDrives=True,
     ))
     if folder.get("mimeType") != DRIVE_FOLDER_MIME_TYPE or folder.get("trashed"):
         raise SheetsConfigurationError("Configured Drive ID is not an accessible folder.")
@@ -192,6 +219,7 @@ def _sheet_metadata(drive, sheets, settings: Settings) -> tuple[str, dict[str, A
     file = _execute(drive.files().get(
         fileId=settings.google_sheet_id,
         fields="id,name,mimeType,parents,trashed",
+        supportsAllDrives=True,
     ))
     if file.get("mimeType") != SPREADSHEET_MIME_TYPE or file.get("trashed"):
         raise SheetsConfigurationError("Configured file ID is not an accessible spreadsheet.")
@@ -282,28 +310,74 @@ def preview_current_responses(
     drive_service=None,
     sheets_service=None,
 ) -> SyncPreview:
-    """Inspect the destination and compute counts without issuing any write request."""
+    """Compute an exact, deterministic plan without issuing any write request."""
     settings = settings if settings is not None else load_settings()
     _required_settings(settings)
     if (drive_service is None) != (sheets_service is None):
         raise ValueError("Drive and Sheets test clients must be provided together.")
-    rows_to_sync = current_response_rows(conn)
+    # The timestamp is assigned only when applying the approved plan. A fixed marker
+    # makes preview and confirmation fingerprints stable across invocations.
+    rows_to_sync = current_response_rows(conn, synced_at="<SYNC_TIMESTAMP>")
     if drive_service is None:
         drive_service, sheets_service = build_google_clients(settings)
     try:
-        _, tab = _sheet_metadata(drive_service, sheets_service, settings)
+        spreadsheet_title, tab = _sheet_metadata(drive_service, sheets_service, settings)
         existing_rows = _read_rows(sheets_service, settings.google_sheet_id, tab["title"])
         existing = _validate_existing_rows(existing_rows)
     except SheetsSyncError:
         raise
     except Exception as exc:
         raise _safe_api_error(exc) from None
-    update_count = sum(1 for row in rows_to_sync if row[0] in existing)
+    operations: list[SyncOperation] = []
+    next_row = max(2, len(existing_rows) + 1) if existing_rows else 2
+    for row in sorted(rows_to_sync, key=lambda item: str(item[0])):
+        organization_id = str(row[0])
+        if organization_id in existing:
+            target_row = existing[organization_id]
+            old = list(existing_rows[target_row - 1])
+            old += [""] * (len(HEADERS) - len(old))
+            changed = tuple(HEADERS[i] for i, value in enumerate(row) if old[i] != value)
+            action = "UPDATE"
+        else:
+            target_row = next_row
+            next_row += 1
+            changed = tuple(HEADERS[i] for i, value in enumerate(row) if value not in (None, ""))
+            action = "INSERT"
+        operations.append(SyncOperation(
+            organization_id=organization_id,
+            organization_name=str(row[1]),
+            action=action,
+            target_row=target_row,
+            changed_fields=changed,
+            values=tuple(row),
+        ))
+    plan_data = {
+        "spreadsheet_id": settings.google_sheet_id,
+        "spreadsheet_title": spreadsheet_title,
+        "worksheet_id": tab.get("sheetId"),
+        "worksheet_title": tab["title"],
+        "initialize_header": not existing_rows,
+        "existing_rows": existing_rows,
+        "operations": [
+            {"id": op.organization_id, "name": op.organization_name,
+             "action": op.action, "row": op.target_row,
+             "changed": op.changed_fields, "values": op.values}
+            for op in operations
+        ],
+    }
+    fingerprint = hashlib.sha256(json.dumps(
+        plan_data, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    insert_count = sum(op.action == "INSERT" for op in operations)
     return SyncPreview(
+        spreadsheet_title=spreadsheet_title,
         worksheet_title=tab["title"],
+        worksheet_id=tab.get("sheetId"),
         initialize_header=not existing_rows,
-        inserted=len(rows_to_sync) - update_count,
-        updated=update_count,
+        inserted=insert_count,
+        updated=len(operations) - insert_count,
+        actions=tuple(operations),
+        fingerprint=fingerprint,
     )
 
 
@@ -373,47 +447,48 @@ def sync_current_responses(
     settings: Settings | None = None,
     drive_service=None,
     sheets_service=None,
+    expected_fingerprint: str | None = None,
 ) -> SyncResult:
-    """Upsert response rows into managed columns only; never delete sheet data."""
+    """Recompute and apply only the exact plan authorized by its fingerprint."""
+    if expected_fingerprint is None:
+        raise SheetsPlanError("An approved plan fingerprint is required before writing.")
+    if not re.fullmatch(r"[0-9a-f]{64}", expected_fingerprint):
+        raise SheetsPlanError("The approved plan fingerprint is invalid.")
     settings = settings if settings is not None else load_settings()
     _required_settings(settings)
     if (drive_service is None) != (sheets_service is None):
         raise ValueError("Drive and Sheets test clients must be provided together.")
 
-    rows_to_sync = current_response_rows(conn)
     with _SYNC_LOCK:
+        preview = preview_current_responses(
+            conn, settings=settings, drive_service=drive_service, sheets_service=sheets_service,
+        )
+        if not hmac.compare_digest(preview.fingerprint, expected_fingerprint):
+            raise SheetsPlanMismatchError("The sync plan changed; no rows were written. Run preview again.")
         if drive_service is None:
             drive_service, sheets_service = build_google_clients(settings)
-        try:
-            title = _sheet_title(drive_service, sheets_service, settings)
-            existing_rows = _read_rows(sheets_service, settings.google_sheet_id, title)
-            if not existing_rows:
-                _execute(sheets_service.spreadsheets().values().update(
-                    spreadsheetId=settings.google_sheet_id,
-                    range=_quoted_range(title, f"A1:V1"),
-                    valueInputOption="RAW",
-                    body={"values": [list(HEADERS)]},
-                ))
-                existing_rows = [list(HEADERS)]
-            existing = _validate_existing_rows(existing_rows)
-        except SheetsSyncError:
-            raise
-        except Exception as exc:
-            raise _safe_api_error(exc) from None
-
+        title = preview.worksheet_title
         updates = []
         new_rows = []
-        for row in rows_to_sync:
-            organization_id = row[0]
-            if organization_id in existing:
+        for operation in preview.actions:
+            row = list(operation.values)
+            row[-1] = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+            if operation.action == "UPDATE":
                 updates.append({
-                    "range": _quoted_range(title, f"A{existing[organization_id]}:V{existing[organization_id]}"),
+                    "range": _quoted_range(title, f"A{operation.target_row}:V{operation.target_row}"),
                     "values": [row],
                 })
             else:
                 new_rows.append(row)
-
         try:
+            if preview.initialize_header:
+                _execute(sheets_service.spreadsheets().values().update(
+                    spreadsheetId=settings.google_sheet_id,
+                    range=_quoted_range(title, "A1:V1"),
+                    valueInputOption="RAW",
+                    body={"values": [list(HEADERS)]},
+                ))
+
             if updates:
                 _execute(sheets_service.spreadsheets().values().batchUpdate(
                     spreadsheetId=settings.google_sheet_id,
@@ -426,7 +501,7 @@ def sync_current_responses(
                     valueInputOption="RAW",
                     insertDataOption="INSERT_ROWS",
                     body={"values": new_rows},
-                ))
+                ), num_retries=0)
         except SheetsSyncError:
             raise
         except Exception as exc:

@@ -153,13 +153,24 @@ default olaraq yalnız planı göstərir:
 .venv\Scripts\python.exe -m app.sync_sheets
 ```
 
-Planın worksheet və saylarını yoxladıqdan və yazma davranışını təsdiqlədikdən
-sonra yazmaq üçün `--confirm-write` parametrini açıq şəkildə verin.
+Önizləmə hər təşkilat üçün ID, ad, INSERT/UPDATE, hədəf sətir və dəyişən
+sahələri göstərir; şəxsi əlaqə dəyərlərini göstərmir. Planın fingerprint-ini
+ayrıca saxlayın. Təsdiq ayrıca çağırışdır və həmin fingerprint-i tələb edir:
+
+```powershell
+.venv\Scripts\python.exe -m app.sync_sheets --confirm-write --expected-fingerprint <preview-fingerprint>
+```
+
+Təsdiq zamanı SQLite məlumatı, worksheet məzmunu və hədəf yoxlaması yenidən
+hesablanır. Hər hansı fərq varsa yazma dayandırılır və yeni preview tələb olunur.
+`--confirm-write` təkbaşına yazmağa icazə vermir.
 
 Əmr cari cavabı olan təşkilatları SQLite-dan oxuyub birinci worksheet-də
 upsert edir. D7 üzrə A:V sahəsi tətbiq tərəfindən idarə olunur və növbəti
 sinxronizasiyada SQLite dəyərləri həmin sahələrdə manual düzəlişləri əvəz edir.
-Qalan sətirlər/sütunlar silinmir; SQLite tarixçəsi dəyişmir. Yalnız bir
+Yeni sətir əlavə sorğusu avtomatik təkrar edilmir; cavab itərsə növbəti preview
+mövcud Organization ID-ni tapır və sətiri yeniləmə kimi planlaşdırır. Qalan
+sətirlər/sütunlar silinmir; SQLite tarixçəsi dəyişmir. Yalnız bir
 sinxronizasiyanı eyni anda başladın. Credentials və IDs olmadığı üçün real
 Live Google bağlantısı və sinxronizasiya hələ yoxlanılmayıb; credentials və
 resource ID-lər təqdim edilməyib.
@@ -205,10 +216,10 @@ azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 ```
 
 P5.18 snapshot (2026-12-03): **821 passed, 9 skipped**. Current combined
-Phase 5/6 suite: **843 passed, 9 skipped** (live OpenAI tests skipped because
-live credentials were not configured). See the [P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md)
-and [Phase 6 report](docs/PHASE_6_ACCEPTANCE_REPORT.md) for exact commands
-and limits.
+Phase 5/6 suite after Phase 6 P2 hardening: **850 passed, 9 skipped** (live
+OpenAI tests skipped because live credentials were not configured). See the
+[P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md) and [Phase 6 report](docs/PHASE_6_ACCEPTANCE_REPORT.md)
+for exact commands and limits.
 
 | Fayl | Nə yoxlanılır | Say |
 |------|---------------|-----|

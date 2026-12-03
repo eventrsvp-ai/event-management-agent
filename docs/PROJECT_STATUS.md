@@ -11,7 +11,7 @@ Project Lead acceptance.
 | Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 and Phase 6 work are isolated in focused branches from this base. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | P5.18 technical verification and documentation are complete. Formal Phase 5 acceptance remains with the Project Lead; Issue #25 is open. |
-| Phase 6 | Service-account config, SQLite projection, folder/spreadsheet validation, read-only connection preflight, and preview-first Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
+| Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
 | Phase 7 | Implementation plan is prepared and awaits Project Lead approval. Full dashboard search/filtering and manual approve/correct/match actions remain unimplemented. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
@@ -39,17 +39,19 @@ current results.
 
 | Check | Result |
 |-------|--------|
-| Full Phase 5 + Phase 6 pytest suite | 843 passed, 9 skipped in 67.28s; live OpenAI checks skipped (credentials not configured) |
-| Phase 6/config targeted tests | 27 passed |
+| Full Phase 5 + Phase 6 pytest suite | 850 passed, 9 skipped in 84.36s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests | 28 passed |
 | `pip check` | Passed: no broken requirements |
 | `git diff --check` | Passed on current working diff |
-| Secret scan | Gitleaks 8.30.1: no findings in tracked project files plus the new preflight CLI; previous history scan of 100 commits had no findings |
+| Secret scan | Gitleaks 8.30.1: no findings in all non-ignored project files or 103 Git commits; an initial whole-directory scan matched ignored `.venv` examples only |
 | FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
 | Live Google | NOT VERIFIED — credentials and resource identifiers not provided; no live request or write made |
 
 The SQLite schema stayed at version 1. Google tests use fakes and temporary
 SQLite databases; they verify client construction and sync request behavior,
-not Google account permissions or actual remote Sheet state. Phase 6 is not
+including no append retry after a lost response, ID reconciliation, Shared
+Drive flags, and two-stage plan fingerprint validation. They do not verify
+Google account permissions or actual remote Sheet state. Phase 6 is not
 complete under its live-connection acceptance criterion until a real sync is
 observed.
 
@@ -119,6 +121,10 @@ completion percentage. Do not infer project completion from closed issues.
   startup checks returned healthy results using temporary databases. The demo
   CLI no-credential safety run ended with 9 `FAILED`, 1 content duplicate,
   and expected exit code 1. Live OpenAI was not verified.
+- **2026-12-03 — Phase 6 P2 hardening:** 850 passed / 9 skipped in the full
+  suite; 28 targeted Google tests passed; pip check and diff check passed;
+  Gitleaks 8.30.1 found no secrets in non-ignored project files or 103 commits.
+  No live Google request/write was made, and no OpenAI test was enabled.
 
 ## Acceptance boundary
 

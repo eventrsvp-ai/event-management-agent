@@ -3,7 +3,7 @@
 **Prepared:** 2026-12-03
 **Branch:** `feature/phase-6-google-sheets-sync`
 **Base:** P5.18 report commit `0faa124578ae21f24289198486b6c82b4c84ed7c`
-**Status:** Implementation and mocked verification complete. Full Phase 6 acceptance remains pending a real Google connection.
+**Status:** P2 hardening implemented and mock-verified. Full Phase 6 acceptance remains pending a real Google connection and approved live synchronization.
 
 ## Scope
 
@@ -28,9 +28,14 @@ credentials were not available, so no live Google request or write was made.
   SQLite or writing spreadsheet data. It validates credential-file
   readability, Drive folder and spreadsheet access, metadata, and worksheet
   headers, using the Sheets read-only OAuth scope.
-- `python -m app.sync_sheets` previews the target worksheet and planned row
-  counts by default. `--confirm-write` is required to apply writes. It uses the
-  service account with Drive metadata-read and Sheets scopes.
+- `python -m app.sync_sheets` previews the exact plan by default. It displays
+  organization ID/name, INSERT/UPDATE, target row, changed column names, target
+  worksheet identity and a deterministic SHA-256 fingerprint; contact values
+  are omitted. A separate invocation must include both `--confirm-write` and
+  `--expected-fingerprint`; source rows, worksheet contents and target are
+  recomputed before writes, and any mismatch aborts. No plan is persisted.
+  `--confirm-write` alone is rejected. The service account uses Drive metadata
+  read and Sheets scopes.
 - A:V are the managed Azerbaijani-header columns. The first worksheet must be
   empty or have the exact header row. An empty sheet receives only the header.
   Existing rows are indexed by organization ID; new response rows are
@@ -39,8 +44,13 @@ credentials were not available, so no live Google request or write was made.
 - Duplicate IDs, keyless nonempty rows, wrong headers, and folder mismatches
   fail before response-row writes. There are no delete/clear operations.
   Writes use `RAW` input mode. Repeated serial syncs update the same
-  organization row. Google API failures are retried up to three times and
-  mapped to messages that suppress provider response bodies.
+  organization row. Read and idempotent update requests retain bounded retries;
+  `values.append` uses zero retries because retrying after an ambiguous network
+  failure can duplicate rows. If append succeeded remotely but its response
+  was lost, the next sync rereads the worksheet and reconciles the existing
+  Organization ID as an update. Both Drive metadata `files.get` calls set
+  `supportsAllDrives=True`, supporting My Drive and Shared Drives. API errors
+  map to messages that suppress provider response bodies.
 - The projection excludes email bodies, AI evidence, processing logs and
   credentials. Approved D7 semantics mean user edits inside managed A:V cells
   are replaced by SQLite values on the next sync. Run sync processes serially.
@@ -49,7 +59,8 @@ credentials were not available, so no live Google request or write was made.
 
 Commands were run in the dedicated worktree with Python 3.13. All database
 fixtures/checks used pytest temporary files or separate files under the OS
-temporary directory. No application database exists in this worktree.
+temporary directory. No application database exists in this worktree. No live
+Google request or write was performed.
 
 ```powershell
 $env:PYTHONUTF8 = "1"
@@ -58,22 +69,25 @@ $env:OPENAI_API_KEY = ""
 $env:OPENAI_MODEL = ""
 $env:DATABASE_PATH = Join-Path $env:TEMP "ema-p6-regression.sqlite"
 .\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest tests/test_sheets_sync.py -q
 .\.venv\Scripts\python.exe -m pip check
 git diff --check
 ```
 
 Results:
 
-- **Full Phase 5 + Phase 6 suite:** 843 passed, 9 skipped in 67.28 seconds.
+- **Full Phase 5 + Phase 6 suite:** 850 passed, 9 skipped in 84.36 seconds.
   Skipped cases are the live OpenAI analyzer tests; mocks do not establish
   OpenAI or model accuracy.
-- **Phase 6/config targeted tests:** 27 passed. Mock coverage includes
+- **Phase 6/config targeted tests:** 28 passed. Mock coverage includes
   service-account construction and least-privilege scopes; folder/spreadsheet
   identity checks; first-sheet/header rules; all response statuses; append
-  followed by stable-ID update; duplicate/keyless row rejection; preservation
-  of unrelated rows/cells; sanitized errors; missing IDs/credentials; and a
-  read-only connection checks, preview-only CLI behavior, and a CLI path that
-  does not create or change a missing/unconfigured database.
+  followed by stable-ID update; ambiguous append response with no retry and
+  later ID reconciliation; Shared Drive request parameters; fingerprint
+  approval, source/sheet/target changes, duplicate invocation and invalid or
+  missing confirmation; duplicate/keyless row rejection; preservation of
+  unrelated rows/cells; sanitized 403/404 errors; missing IDs/credentials;
+  read-only preflight; and preview-only CLI/database-safety behavior.
 - **pip check:** passed; no broken requirements.
 - **git diff --check:** passed on the current working diff.
 - **FastAPI:** latest P6 dependency environment started on `127.0.0.1:18765`;
@@ -94,13 +108,12 @@ and use `RAW` values; unknown rows are preserved; destructive clear/delete
 operations are absent. API and UI continue to bind only to loopback and have
 no authentication, so the application remains local-development software.
 
-Gitleaks 8.30.1 was run against current project files (excluding the ignored
-local `.venv`) and the repository history after this report was prepared.
-Both scans returned no findings in current project files or the 100-commit
-Git history. The scanner binary and logs were kept under the OS temporary
-directory. Full-directory scans that include the ignored `.venv` can match
-dependency test/example strings; this final project-file scan excludes those
-installed dependencies.
+Gitleaks 8.30.1 was run against all non-ignored project files (including the
+working changes) and all Git history. Both scans returned no findings across
+current project files or 103 commits. The scanner binary, scan copy and logs
+were kept under the OS temporary directory. A whole-directory scan that
+included ignored `.venv` dependencies produced example/test-string matches;
+the final repository-only scan excluded that installed environment.
 
 ## Live Google verification status
 
@@ -121,9 +134,16 @@ Project Lead confirms the specific target and plan.
 - A single local CLI process serializes its own sync operations. Separate
   processes and external editors must not write concurrently; Google Sheets
   does not enforce unique organization IDs.
-- If the remote batch partially succeeds before a provider/network failure,
-  rerun the serial sync. Upserts make a later run converge, but SQLite and
-  Google Sheets do not share a transaction.
+- If a remote write succeeds but the provider/network response is lost, the
+  plan fingerprint may become stale; run preview again before another write.
+  Append is never retried automatically, and a subsequent plan reconciles an
+  already-appended Organization ID. SQLite and Google Sheets do not share a
+  transaction, and Google does not provide an atomic transaction across the
+  separate header, batch-update and append requests.
+- The Google Values API does not make the final plan-read/write interval
+  atomic. An external editor or another process can still race after the
+  recomputation and before the write; separate CLI processes are not covered
+  by the in-process synchronization lock.
 - The service account must be granted access to the designated folder and
   spreadsheet, and the required Drive and Sheets APIs must be enabled.
 - Manual edits within managed A:V cells are overwritten on sync under D7.

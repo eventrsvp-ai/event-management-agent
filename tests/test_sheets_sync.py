@@ -18,12 +18,14 @@ from app.sheets import (
     SheetsApiError,
     SheetsConfigurationError,
     SheetsDataError,
+    SheetsPlanError,
+    SheetsPlanMismatchError,
     SHEETS_READONLY_SCOPE,
     build_google_clients,
     current_response_rows,
     check_google_connection,
     preview_current_responses,
-    sync_current_responses,
+    sync_current_responses as _sync_current_responses,
 )
 
 
@@ -83,11 +85,13 @@ class FakeDrive:
         self.folder_type = folder_type
         self.parents = ["folder-1"] if parents is None else parents
         self.last_request = None
+        self.calls = []
 
     def files(self):
         return self
 
     def get(self, *, fileId, **kwargs):
+        self.calls.append((fileId, kwargs))
         if fileId == "folder-1":
             self.last_request = Request({"id": fileId, "mimeType": self.folder_type, "trashed": False})
         else:
@@ -123,23 +127,30 @@ class FakeValues:
     def append(self, **kwargs):
         self.writes.append(("append", kwargs))
         self.rows.extend([list(row) for row in kwargs["body"]["values"]])
-        return Request({"updates": {"updatedRows": len(kwargs["body"]["values"])}})
+        request = Request({"updates": {"updatedRows": len(kwargs["body"]["values"])}})
+        self.last_append_request = request
+        if getattr(self, "lose_next_append_response", False):
+            self.lose_next_append_response = False
+            request.error = ConnectionError("simulated lost response after remote append")
+        return request
 
 
 class FakeSpreadsheet:
-    def __init__(self, rows):
+    def __init__(self, rows, *, title="Responses", sheet_id=42):
         self.value_api = FakeValues(rows)
+        self.title = title
+        self.sheet_id = sheet_id
 
     def get(self, **kwargs):
-        return Request({"sheets": [{"properties": {"title": "Responses", "index": 0, "sheetId": 42}}]})
+        return Request({"sheets": [{"properties": {"title": self.title, "index": 0, "sheetId": self.sheet_id}}]})
 
     def values(self):
         return self.value_api
 
 
 class FakeSheets:
-    def __init__(self, rows):
-        self.spreadsheet = FakeSpreadsheet(rows)
+    def __init__(self, rows, **kwargs):
+        self.spreadsheet = FakeSpreadsheet(rows, **kwargs)
 
     def spreadsheets(self):
         return self.spreadsheet
@@ -152,6 +163,12 @@ def settings(**changes):
         "google_sheet_id": "sheet-1",
     }
     return Settings(**(base | changes))
+
+
+def sync_current_responses(conn, **kwargs):
+    """Tests of normal writes explicitly approve a freshly computed plan."""
+    plan = preview_current_responses(conn, **kwargs)
+    return _sync_current_responses(conn, expected_fingerprint=plan.fingerprint, **kwargs)
 
 
 def test_sync_appends_then_updates_by_stable_id_without_duplicates(tmp_path):
@@ -185,6 +202,92 @@ def test_sync_appends_then_updates_by_stable_id_without_duplicates(tmp_path):
         )
     finally:
         conn.close()
+
+
+def test_lost_append_response_is_not_retried_and_next_plan_reconciles_id(tmp_path):
+    conn = make_database(tmp_path / "lost-append.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    sheets = FakeSheets([])
+    values = sheets.spreadsheet.value_api
+    values.lose_next_append_response = True
+    try:
+        plan = preview_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+        with pytest.raises(SheetsApiError):
+            _sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets,
+                                    expected_fingerprint=plan.fingerprint)
+        assert len(values.writes) == 2  # header and one append; no retry
+        assert values.last_append_request.retry_count == 0
+        assert values.rows[1][0] == "ORG-001"  # remote mutation happened
+        reconciled = preview_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+        assert (reconciled.inserted, reconciled.updated) == (0, 1)
+        result = _sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets,
+                                         expected_fingerprint=reconciled.fingerprint)
+        assert (result.inserted, result.updated) == (0, 1)
+        assert sum(row[0] == "ORG-001" for row in values.rows) == 1
+        assert values.writes[-1][0] == "batchUpdate"
+    finally:
+        conn.close()
+
+
+def test_plan_fingerprint_guards_source_sheet_target_and_duplicate_invocation(tmp_path):
+    conn = make_database(tmp_path / "plan-changes.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    try:
+        settings_obj = settings()
+        empty = FakeSheets([])
+        drive = FakeDrive()
+        approved = preview_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty)
+        with pytest.raises(SheetsPlanError, match="fingerprint is required"):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty)
+        with pytest.raises(SheetsPlanError, match="fingerprint is invalid"):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty,
+                                    expected_fingerprint="not-a-fingerprint")
+
+        add_response(conn, "ORG-002", "CONFIRMED")
+        with pytest.raises(SheetsPlanMismatchError):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty,
+                                    expected_fingerprint=approved.fingerprint)
+        assert empty.spreadsheet.value_api.writes == []
+
+        changed_data = preview_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty)
+        # Even before a target row exists, a newly populated/changed worksheet invalidates approval.
+        empty.spreadsheet.value_api.rows = [list(HEADERS), ["OTHER"] + [""] * (len(HEADERS) - 1)]
+        with pytest.raises(SheetsPlanMismatchError):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=empty,
+                                    expected_fingerprint=changed_data.fingerprint)
+
+        sheet_a = FakeSheets([])
+        target_plan = preview_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=sheet_a)
+        sheet_a.spreadsheet.title = "Renamed"
+        with pytest.raises(SheetsPlanMismatchError):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=sheet_a,
+                                    expected_fingerprint=target_plan.fingerprint)
+        assert sheet_a.spreadsheet.value_api.writes == []
+
+        fresh = preview_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=sheet_a)
+        applied = _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=sheet_a,
+                                          expected_fingerprint=fresh.fingerprint)
+        assert applied.inserted == 2
+        with pytest.raises(SheetsPlanMismatchError):
+            _sync_current_responses(conn, settings=settings_obj, drive_service=drive, sheets_service=sheet_a,
+                                    expected_fingerprint=fresh.fingerprint)
+        assert sum(row[0] == "ORG-001" for row in sheet_a.spreadsheet.value_api.rows) == 1
+        assert sum(row[0] == "ORG-002" for row in sheet_a.spreadsheet.value_api.rows) == 1
+    finally:
+        conn.close()
+
+
+def test_drive_file_get_requests_support_shared_drives_and_mydrive(tmp_path):
+    drive = FakeDrive()
+    credential = tmp_path / "mock-service-account.json"
+    credential.write_text("mock", encoding="utf-8")
+    check_google_connection(
+        settings(google_service_account_file=str(credential)),
+        drive_service=drive, sheets_service=FakeSheets([]),
+    )
+    assert len(drive.calls) == 2
+    assert all(params["supportsAllDrives"] is True for _, params in drive.calls)
+    assert [resource_id for resource_id, _ in drive.calls] == ["folder-1", "sheet-1"]
 
 
 def test_sync_includes_confirmed_partial_and_rejected_responses(tmp_path):
@@ -257,7 +360,7 @@ def test_wrong_folder_prevents_all_sheet_writes(tmp_path):
 
 @pytest.mark.parametrize(
     "status, content, message",
-    [(403, b"", "denied"), (429, b"", "rate limit"),
+    [(403, b"", "denied"), (404, b"", "not found"), (429, b"", "rate limit"),
      (403, b'{"reason":"rateLimitExceeded"}', "rate limit")],
 )
 def test_api_errors_are_sanitized_and_use_retries(tmp_path, status, content, message):
@@ -417,7 +520,7 @@ def test_sync_cli_defaults_to_preview_and_requires_write_flag(tmp_path, monkeypa
     monkeypatch.setattr(sync_sheets, "load_settings", lambda: Settings(database_path=str(path)))
     monkeypatch.setattr(
         sync_sheets, "preview_current_responses",
-        lambda conn, *, settings: SyncPreview("Responses", True, 1, 0),
+        lambda conn, *, settings: SyncPreview("Demo", "Responses", 42, True, 1, 0, (), "a" * 64),
     )
     def forbidden_write(*args, **kwargs):
         raise AssertionError("default CLI path must not write")
@@ -426,6 +529,16 @@ def test_sync_cli_defaults_to_preview_and_requires_write_flag(tmp_path, monkeypa
     output = capsys.readouterr().out
     assert "Target worksheet: Responses" in output
     assert "Preview only" in output
+    assert "Plan fingerprint:" in output
+    assert "--expected-fingerprint" in output
+
+
+@pytest.mark.parametrize("args", [["--confirm-write"], ["--expected-fingerprint", "a" * 64],
+                                   ["--confirm-write", "--expected-fingerprint", "invalid"]])
+def test_sync_cli_rejects_unconfirmed_or_invalid_fingerprint_before_database_access(args):
+    with pytest.raises(SystemExit) as caught:
+        sync_sheets.main(args)
+    assert caught.value.code == 2
 
 
 def test_cli_does_not_create_or_mutate_a_database_when_missing(tmp_path, monkeypatch):
