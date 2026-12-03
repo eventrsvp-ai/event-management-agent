@@ -18,7 +18,8 @@ credentials were not available, so no live Google request or write was made.
 
 - `GOOGLE_SERVICE_ACCOUNT_FILE`, `GOOGLE_DRIVE_FOLDER_ID`, and
   `GOOGLE_SHEET_ID` configure local service-account access. Credentials remain
-  in the git-ignored `credentials/` directory.
+  in a protected local directory outside Git; the repository default is empty
+  so the exact local path must be configured explicitly.
 - `app.sheets.sync_current_responses` reads response-bearing organizations
   from SQLite. It exports `CONFIRMED`, `PARTIAL`, `REJECTED`, and
   `NEEDS_REVIEW`; organizations without a stored response have no row, in
@@ -63,7 +64,7 @@ git diff --check
 
 Results:
 
-- **Full Phase 5 + Phase 6 suite:** 842 passed, 9 skipped in 68.60 seconds.
+- **Full Phase 5 + Phase 6 suite:** 842 passed, 9 skipped in 67.81 seconds.
   Skipped cases are the live OpenAI analyzer tests; mocks do not establish
   OpenAI or model accuracy.
 - **Phase 6/config targeted tests:** 26 passed. Mock coverage includes

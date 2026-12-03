@@ -428,7 +428,9 @@ the relevant version.
 ## 8. Google Sheets
 
 - Google **Service Account**; access only to the one shared Drive folder and
-  Sheet. No OAuth. The JSON key file stays in git-ignored `credentials/`.
+  Sheet. No user OAuth. Store its JSON key in a protected local directory
+  outside Git and configure only its path through
+  `GOOGLE_SERVICE_ACCOUNT_FILE`.
 - **One current row per organization with a stored response**, keyed by
   organization ID. `CONFIRMED`, `PARTIAL`, `REJECTED`, and `NEEDS_REVIEW`
   responses are included; organizations with no response have no row.
@@ -487,7 +489,8 @@ the relevant version.
   (§5.4, §6), never directly by AI output.
 - Email length is limited before sending (subject + body ≤ 20,000 characters,
   context ≤ 5,000 characters; §9a).
-- Secrets come from `.env` / `credentials/` only and are never committed.
+- Secrets come from local configuration or protected local files and are never
+  committed, logged, or displayed.
 
 ## 9a. AI Email Analyzer (Phase 4 — `app/analyzer.py`, DECISIONS D11)
 

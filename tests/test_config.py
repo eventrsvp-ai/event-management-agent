@@ -21,7 +21,7 @@ def test_defaults_when_nothing_configured(monkeypatch):
     settings = load_settings(env_file=None)
     assert settings.openai_api_key == ""
     assert settings.database_path == "data/event_agent.db"
-    assert settings.google_service_account_file == "credentials/service-account.json"
+    assert settings.google_service_account_file == ""
     assert settings.google_drive_folder_id == ""
 
 

@@ -15,7 +15,7 @@ class Settings:
     openai_api_key: str = field(default="", repr=False)
     openai_model: str = ""
     database_path: str = "data/event_agent.db"
-    google_service_account_file: str = "credentials/service-account.json"
+    google_service_account_file: str = ""
     google_drive_folder_id: str = ""
     google_sheet_id: str = ""
     api_base_url: str = "http://127.0.0.1:8000"  # non-secret; used by the Streamlit UI
