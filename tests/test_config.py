@@ -1,3 +1,5 @@
+import ast
+
 from app.config import load_settings
 
 ENV_VARS = (
@@ -23,6 +25,33 @@ def test_defaults_when_nothing_configured(monkeypatch):
     assert settings.database_path == "data/event_agent.db"
     assert settings.google_service_account_file == ""
     assert settings.google_drive_folder_id == ""
+
+
+def test_env_example_lists_every_application_setting_without_secret_values():
+    from pathlib import Path
+
+    project_root = Path(__file__).parents[1]
+    template = project_root / ".env.example"
+    assignments = {
+        line.split("=", 1)[0]: line.split("=", 1)[1]
+        for line in template.read_text(encoding="utf-8").splitlines()
+        if line and not line.lstrip().startswith("#") and "=" in line
+    }
+    config_tree = ast.parse((project_root / "app" / "config.py").read_text(encoding="utf-8"))
+    getenv_names = {
+        call.args[0].value
+        for call in ast.walk(config_tree)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and isinstance(call.func.value, ast.Name)
+        and call.func.value.id == "os"
+        and call.func.attr == "getenv"
+        and call.args
+        and isinstance(call.args[0], ast.Constant)
+        and isinstance(call.args[0].value, str)
+    }
+    assert set(assignments) == getenv_names == set(ENV_VARS)
+    assert all(value == "" for value in assignments.values())
 
 
 def test_reads_values_from_env_file(monkeypatch, tmp_path):

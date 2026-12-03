@@ -39,8 +39,8 @@ current results.
 
 | Check | Result |
 |-------|--------|
-| Full Phase 5 + Phase 6 pytest suite | 842 passed, 9 skipped in 67.81s; live OpenAI checks skipped (credentials not configured) |
-| Phase 6/config targeted tests | 26 passed |
+| Full Phase 5 + Phase 6 pytest suite | 843 passed, 9 skipped in 67.28s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests | 27 passed |
 | `pip check` | Passed: no broken requirements |
 | `git diff --check` | Passed on current working diff |
 | Secret scan | Gitleaks 8.30.1: no findings in tracked project files plus the new preflight CLI; previous history scan of 100 commits had no findings |

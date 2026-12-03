@@ -205,7 +205,7 @@ azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 ```
 
 P5.18 snapshot (2026-12-03): **821 passed, 9 skipped**. Current combined
-Phase 5/6 suite: **841 passed, 9 skipped** (live OpenAI tests skipped because
+Phase 5/6 suite: **843 passed, 9 skipped** (live OpenAI tests skipped because
 live credentials were not configured). See the [P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md)
 and [Phase 6 report](docs/PHASE_6_ACCEPTANCE_REPORT.md) for exact commands
 and limits.
