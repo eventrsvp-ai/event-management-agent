@@ -1,0 +1,339 @@
+"""Offline tests for Phase 6 Google synchronization; no network is used."""
+
+import re
+
+import pytest
+from google.oauth2.service_account import Credentials
+from googleapiclient import discovery
+
+from app import db
+from app.config import Settings
+from app import sync_sheets
+from app.sheets import (
+    DRIVE_FOLDER_MIME_TYPE,
+    HEADERS,
+    MAX_RETRIES,
+    REVIEW_REASON_LABELS,
+    SheetsApiError,
+    SheetsConfigurationError,
+    SheetsDataError,
+    build_google_clients,
+    current_response_rows,
+    sync_current_responses,
+)
+
+
+def make_database(path):
+    conn = db.connect(path)
+    db.init_db(conn)
+    db.import_organizations(conn)
+    return conn
+
+
+def add_response(conn, organization_id, status, *, rejection_reason=None, review_reasons=None):
+    organization = db.get_organization(conn, organization_id)
+    email_id = db.insert_email(
+        conn,
+        source="demo",
+        provider_message_id=f"p6-{organization_id}",
+        rfc_message_id=None,
+        thread_id=organization["invitation_thread_id"],
+        sender_email=organization["invited_contact_email"],
+        subject="Synthetic reply",
+        body="PRIVATE EMAIL BODY THAT MUST NOT BE SYNCHRONIZED",
+        received_at="2026-12-01T09:00:00Z",
+        content_fingerprint="a" * 64,
+    )
+    db.assign_email_match(conn, email_id, organization_id, "EXACT_INVITED_CONTACT")
+    db.create_response_version(
+        conn,
+        organization_id=organization_id,
+        status=status,
+        source="ai",
+        response_type="INITIAL_REPLY",
+        source_email_id=email_id,
+        rejection_reason=rejection_reason,
+        contact_details={"name": "Aysel Məmmədova", "position": "Menecer", "phone": "+994 50 000 0000", "email": "contact@example.test"},
+        review_reasons=review_reasons or [],
+        representatives=[] if status == "REJECTED" else [
+            {"first_name": "Nigar", "last_name": "Əliyeva", "position": "Direktor", "email": "nigar@example.test"}
+        ],
+    )
+
+
+class Request:
+    def __init__(self, response=None, *, error=None):
+        self.response = response or {}
+        self.error = error
+        self.retry_count = None
+
+    def execute(self, num_retries=0):
+        self.retry_count = num_retries
+        if self.error:
+            raise self.error
+        return self.response
+
+
+class FakeDrive:
+    def __init__(self, *, folder_type=DRIVE_FOLDER_MIME_TYPE, parents=None):
+        self.folder_type = folder_type
+        self.parents = ["folder-1"] if parents is None else parents
+        self.last_request = None
+
+    def files(self):
+        return self
+
+    def get(self, *, fileId, **kwargs):
+        if fileId == "folder-1":
+            self.last_request = Request({"id": fileId, "mimeType": self.folder_type, "trashed": False})
+        else:
+            self.last_request = Request({"id": fileId, "mimeType": "application/vnd.google-apps.spreadsheet", "parents": self.parents, "trashed": False})
+        return self.last_request
+
+
+class FakeValues:
+    def __init__(self, rows):
+        self.rows = [list(row) for row in rows]
+        self.writes = []
+
+    def get(self, **kwargs):
+        return Request({"values": [list(row) for row in self.rows]})
+
+    def update(self, **kwargs):
+        self.writes.append(("update", kwargs))
+        if not self.rows:
+            self.rows = [list(kwargs["body"]["values"][0])]
+        return Request({"updatedRows": 1})
+
+    def batchUpdate(self, **kwargs):
+        self.writes.append(("batchUpdate", kwargs))
+        for item in kwargs["body"]["data"]:
+            row_number = int(re.search(r"A(\d+):V", item["range"]).group(1))
+            while len(self.rows) < row_number:
+                self.rows.append([])
+            old = self.rows[row_number - 1]
+            new = list(item["values"][0])
+            self.rows[row_number - 1] = new + old[len(new):]
+        return Request({"totalUpdatedRows": len(kwargs["body"]["data"])})
+
+    def append(self, **kwargs):
+        self.writes.append(("append", kwargs))
+        self.rows.extend([list(row) for row in kwargs["body"]["values"]])
+        return Request({"updates": {"updatedRows": len(kwargs["body"]["values"])}})
+
+
+class FakeSpreadsheet:
+    def __init__(self, rows):
+        self.value_api = FakeValues(rows)
+
+    def get(self, **kwargs):
+        return Request({"sheets": [{"properties": {"title": "Responses", "index": 0}}]})
+
+    def values(self):
+        return self.value_api
+
+
+class FakeSheets:
+    def __init__(self, rows):
+        self.spreadsheet = FakeSpreadsheet(rows)
+
+    def spreadsheets(self):
+        return self.spreadsheet
+
+
+def settings(**changes):
+    base = {
+        "google_service_account_file": "credentials/unused-for-mock.json",
+        "google_drive_folder_id": "folder-1",
+        "google_sheet_id": "sheet-1",
+    }
+    return Settings(**(base | changes))
+
+
+def test_sync_appends_then_updates_by_stable_id_without_duplicates(tmp_path):
+    conn = make_database(tmp_path / "sync.db")
+    add_response(conn, "ORG-001", "REJECTED", rejection_reason="Budget", review_reasons=["MISSING_REQUIRED_FIELD"])
+    changes_before_sync = conn.total_changes
+    sheets = FakeSheets([])
+    try:
+        first = sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+        assert (first.inserted, first.updated) == (1, 0)
+        assert len(sheets.spreadsheet.value_api.rows) == 2
+        row = sheets.spreadsheet.value_api.rows[1]
+        assert sheets.spreadsheet.value_api.rows[0] == list(HEADERS)
+        assert row[0] == "ORG-001"
+        assert row[3] == "İştirakdan imtina edildi"
+        assert row[4] == "Budget"
+        assert row[17] == "Bəli"
+        assert row[18] == REVIEW_REASON_LABELS["MISSING_REQUIRED_FIELD"]
+        assert "PRIVATE EMAIL BODY" not in " ".join(map(str, row))
+        assert conn.total_changes == changes_before_sync
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert sheets.spreadsheet.value_api.writes[-1][0] == "append"
+
+        second = sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+        assert (second.inserted, second.updated) == (0, 1)
+        assert len(sheets.spreadsheet.value_api.rows) == 2
+        assert sheets.spreadsheet.value_api.writes[-1][0] == "batchUpdate"
+        assert all(
+            write[1].get("valueInputOption", write[1].get("body", {}).get("valueInputOption")) == "RAW"
+            for write in sheets.spreadsheet.value_api.writes
+        )
+    finally:
+        conn.close()
+
+
+def test_sync_includes_confirmed_partial_and_rejected_responses(tmp_path):
+    conn = make_database(tmp_path / "statuses.db")
+    for organization_id, status in (("ORG-001", "CONFIRMED"), ("ORG-002", "PARTIAL"), ("ORG-003", "REJECTED")):
+        add_response(conn, organization_id, status, rejection_reason="Not attending" if status == "REJECTED" else None)
+    try:
+        rows = current_response_rows(conn, synced_at="2026-12-03T12:00:00Z")
+        assert [row[0] for row in rows] == ["ORG-001", "ORG-002", "ORG-003"]
+        assert [row[3] for row in rows] == ["İştirak təsdiqləndi", "Qismən təsdiqləndi", "İştirakdan imtina edildi"]
+        assert rows[0][-1] == "2026-12-03T12:00:00Z"
+    finally:
+        conn.close()
+
+
+def test_duplicate_sheet_keys_abort_before_any_writes(tmp_path):
+    conn = make_database(tmp_path / "duplicates.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    duplicate = ["ORG-001"] + [""] * (len(HEADERS) - 1)
+    sheets = FakeSheets([list(HEADERS), duplicate, duplicate])
+    try:
+        with pytest.raises(SheetsDataError, match="duplicate organization IDs"):
+            sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+        assert sheets.spreadsheet.value_api.writes == []
+    finally:
+        conn.close()
+
+
+def test_sync_preserves_unmanaged_rows_and_cells_outside_managed_range(tmp_path):
+    conn = make_database(tmp_path / "preserve.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    managed = ["ORG-001"] + [""] * (len(HEADERS) - 1)
+    sheet = FakeSheets([list(HEADERS), managed + ["user-owned column"] , ["CUSTOM", "manual row"]])
+    try:
+        result = sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheet)
+        assert result.updated == 1 and result.inserted == 0
+        assert sheet.spreadsheet.value_api.rows[1][-1] == "user-owned column"
+        assert sheet.spreadsheet.value_api.rows[2] == ["CUSTOM", "manual row"]
+        operation, arguments = sheet.spreadsheet.value_api.writes[0]
+        assert operation == "batchUpdate"
+        assert arguments["body"]["data"][0]["range"] == "'Responses'!A2:V2"
+    finally:
+        conn.close()
+
+
+def test_malformed_header_or_unkeyed_data_aborts_before_writes(tmp_path):
+    conn = make_database(tmp_path / "malformed.db")
+    for rows in ((["Wrong header"],), (list(HEADERS), ["", "orphan data"])):
+        sheets = FakeSheets(list(rows))
+        try:
+            with pytest.raises(SheetsDataError):
+                sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)
+            assert sheets.spreadsheet.value_api.writes == []
+        finally:
+            pass
+    conn.close()
+
+
+def test_wrong_folder_prevents_all_sheet_writes(tmp_path):
+    conn = make_database(tmp_path / "folder.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    sheets = FakeSheets([])
+    try:
+        with pytest.raises(SheetsConfigurationError, match="not in the designated Drive folder"):
+            sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(parents=["other"]), sheets_service=sheets)
+        assert sheets.spreadsheet.value_api.writes == []
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    "status, content, message",
+    [(403, b"", "denied"), (429, b"", "rate limit"),
+     (403, b'{"reason":"rateLimitExceeded"}', "rate limit")],
+)
+def test_api_errors_are_sanitized_and_use_retries(tmp_path, status, content, message):
+    provider_error = Exception("sensitive request body")
+    provider_error.resp = type("Response", (), {"status": status})()
+    provider_error.content = content
+
+    class BrokenDrive(FakeDrive):
+        def get(self, **kwargs):
+            self.last_request = Request(error=provider_error)
+            return self.last_request
+
+    conn = make_database(tmp_path / "api-error.db")
+    sheets = FakeSheets([])
+    drive = BrokenDrive()
+    try:
+        with pytest.raises(SheetsApiError) as caught:
+            sync_current_responses(conn, settings=settings(), drive_service=drive, sheets_service=sheets)
+        assert "sensitive request body" not in str(caught.value)
+        assert message in str(caught.value)
+        assert drive.last_request.retry_count == MAX_RETRIES
+        assert sheets.spreadsheet.value_api.writes == []
+    finally:
+        conn.close()
+
+
+def test_missing_ids_fail_before_google_clients_are_used(tmp_path):
+    conn = make_database(tmp_path / "config.db")
+    try:
+        with pytest.raises(SheetsConfigurationError, match="GOOGLE_DRIVE_FOLDER_ID"):
+            sync_current_responses(conn, settings=settings(google_drive_folder_id=""), drive_service=FakeDrive(), sheets_service=FakeSheets([]))
+    finally:
+        conn.close()
+
+
+def test_service_account_clients_use_scoped_credentials_without_network(tmp_path, monkeypatch):
+    key_file = tmp_path / "synthetic-service-account.json"
+    key_file.write_text("{}", encoding="utf-8")
+    credential = object()
+    observed = {}
+
+    def make_credentials(filename, *, scopes):
+        observed["filename"] = filename
+        observed["scopes"] = scopes
+        return credential
+
+    def make_client(api, version, *, credentials, cache_discovery):
+        observed.setdefault("clients", []).append((api, version, credentials, cache_discovery))
+        return api
+
+    monkeypatch.setattr(Credentials, "from_service_account_file", make_credentials)
+    monkeypatch.setattr(discovery, "build", make_client)
+    drive, sheets = build_google_clients(settings(google_service_account_file=str(key_file)))
+    assert (drive, sheets) == ("drive", "sheets")
+    assert set(observed["scopes"]) == {
+        "https://www.googleapis.com/auth/drive.metadata.readonly",
+        "https://www.googleapis.com/auth/spreadsheets",
+    }
+    assert all(client[2] is credential and client[3] is False for client in observed["clients"])
+
+
+def test_missing_service_account_file_is_safe(tmp_path):
+    with pytest.raises(SheetsConfigurationError, match="file is unavailable"):
+        build_google_clients(settings(google_service_account_file=str(tmp_path / "absent.json")))
+
+
+def test_cli_does_not_create_or_mutate_a_database_when_missing(tmp_path, monkeypatch):
+    path = tmp_path / "missing.sqlite"
+    monkeypatch.setattr(sync_sheets, "load_settings", lambda: Settings(database_path=str(path)))
+    assert sync_sheets.main() == 2
+    assert not path.exists()
+
+
+def test_cli_reports_missing_google_configuration_without_network(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "ready.sqlite"
+    conn = make_database(path)
+    conn.close()
+    before = path.read_bytes()
+    monkeypatch.setattr(sync_sheets, "load_settings", lambda: Settings(database_path=str(path)))
+    assert sync_sheets.main() == 1
+    output = capsys.readouterr().err
+    assert "GOOGLE_DRIVE_FOLDER_ID" in output
+    assert path.read_bytes() == before

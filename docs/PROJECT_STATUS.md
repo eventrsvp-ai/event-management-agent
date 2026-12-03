@@ -8,11 +8,11 @@ Project Lead acceptance.
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 work is isolated in `codex/p5-acceptance`. |
+| Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 and Phase 6 work are isolated in focused branches from this base. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | P5.18 technical verification and documentation are complete. Formal Phase 5 acceptance remains with the Project Lead; Issue #25 is open. |
-| Phase 6 | Google Drive/Sheets synchronization is authorized and underway after the P5.18 technical report. |
-| Phase 7 | Full dashboard search/filtering and manual approve/correct/match actions are not implemented. The current review queue is read-only. |
+| Phase 6 | Service-account config, SQLite projection, folder/spreadsheet validation, and explicit Sheets upsert CLI implemented; full 835-test regression passes. Real Google access and data write remain unverified pending credentials and IDs. |
+| Phase 7 | Implementation plan is prepared and awaits Project Lead approval. Full dashboard search/filtering and manual approve/correct/match actions remain unimplemented. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -34,6 +34,24 @@ current results.
 | Streamlit start using API and disposable database | Passed: local server started and `/_stcore/health` returned HTTP 200 / `ok` |
 | Demo CLI using a separate disposable database and no OpenAI credentials | Ran safely: 10 emails, 1 content duplicate, 9 `FAILED`, exit code 1 as expected without model credentials; no real OpenAI request |
 | Live OpenAI smoke test | Not run; mocks/fixtures are not live verification |
+
+## Phase 6 verification record
+
+| Check | Result |
+|-------|--------|
+| Full Phase 5 + Phase 6 pytest suite | 835 passed, 9 skipped in 73.32s; live OpenAI checks disabled |
+| Phase 6/config targeted tests | 19 passed |
+| `pip check` | Passed: no broken requirements |
+| `git diff --check` | Passed on final staged diff |
+| Secret scan | Gitleaks 8.30.1: no findings in current project files or across 100 commits |
+| FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
+| Live Google | Not run: no service-account file, Drive folder ID, or spreadsheet ID provided |
+
+The SQLite schema stayed at version 1. Google tests use fakes and temporary
+SQLite databases; they verify client construction and sync request behavior,
+not Google account permissions or actual remote Sheet state. Phase 6 is not
+complete under its live-connection acceptance criterion until a real sync is
+observed.
 
 The repository test suite includes nine live OpenAI cases gated by
 `RUN_LIVE_OPENAI_TESTS=1` and configured credentials. The standard P5.18
@@ -67,7 +85,7 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Item | Status / impact |
 |------|-----------------|
 | OpenAI schema acceptance and model accuracy | Not established by fake-client tests; requires a successful live request for API behavior and a separate evaluation for accuracy. |
-| Google Drive/Sheets | Not implemented; Phase 6 needs service-account configuration and owner-provided folder/spreadsheet identifiers for real verification. |
+| Google Drive/Sheets | Mock-verified implementation only. Owner-provided credentials, folder ID and spreadsheet ID are needed for live verification. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
 | CI / branch protection / public deployment | Not evidenced as configured; do not claim production readiness. |
@@ -76,14 +94,15 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 ## Roadmap and dependencies
 
-1. Complete P5.18 documentation and technical verification; prepare the Phase
-   5 acceptance report. Issue #25 must remain open until the Project Lead
+1. P5.18 documentation and technical verification are complete, with the
+   acceptance report prepared. Issue #25 remains open until the Project Lead
    makes the formal acceptance decision.
-2. Phase 6: implement and test Google Drive/Sheets synchronization with SQLite
-   as source of truth, mocked service tests, safe upsert by organization ID,
-   and no deletion/overwrite outside the approved sync contract.
-3. Phase 7: prepare the manual-review design and implementation plan for
-   Project Lead approval. Do not begin Phase 7 implementation before approval.
+2. Phase 6 implementation and mocked regression checks are prepared. The
+   live connection and target-sheet write criteria remain unverified until
+   owner-provided credentials and IDs are available; do not claim full Phase 6
+   completion without them.
+3. Phase 7 implementation plan is prepared in `docs/PHASE_7_IMPLEMENTATION_PLAN.md`;
+   do not begin implementation before Project Lead approval.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project

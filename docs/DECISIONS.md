@@ -1,8 +1,9 @@
 # Technical Decisions — Event Management Agent
 
 Last updated: 2026-12-03. D1–D13 remain the approved architecture and business
-decisions. P5.1 was approved on 2026-11-28 in Issue #8. P5.18 verification and
-formal Phase 5 acceptance are still pending; this status note is not acceptance.
+decisions. P5.1 was approved on 2026-11-28 in Issue #8. P5.18 technical
+verification is complete; formal Phase 5 acceptance remains with the Project
+Lead. This status note is not formal acceptance.
 
 ## Approved by the project owner
 
@@ -130,7 +131,7 @@ in Issue #8. Implemented in `app/agent/matching.py` and orchestrated by
 | Persistence | No final match is stored before validation; `assign_email_match` only after success. |
 | Failure | Unmatched, inconsistent or ambiguous → manual review; current response unchanged. |
 
-## Phase 5 implementation record (P5.18 verification in progress)
+## Phase 5 implementation record (P5.18 technical verification complete)
 
 This is an implementation-status record, not a new architecture decision or
 formal Phase 5 acceptance. The approved workflow is implemented across
@@ -138,6 +139,26 @@ formal Phase 5 acceptance. The approved workflow is implemented across
 Streamlit status/review views are also present. P5.18 records fresh
 verification separately. Real OpenAI behavior and accuracy remain unverified
 unless a successful live request is explicitly recorded.
+
+## Phase 6 implementation record (mock-verified; real connection pending)
+
+This records implementation details under existing owner decisions A3–A6 and
+D7; it is not a new business-rule decision. `app.sheets` reads the current
+organization responses from SQLite and maps each response-bearing
+organization to one Azerbaijani-header row. The explicit
+`python -m app.sync_sheets` command validates the configured Drive folder and
+spreadsheet, then upserts by stable `organization_id` in column A. Confirmed,
+partial, rejected, and review-required responses are included; organizations
+without a stored response are omitted, matching ARCHITECTURE §8.
+
+Only the managed A:V cells are updated. Existing unknown rows and columns
+outside that range are preserved; no delete/clear call is made. Existing D7
+policy allows SQLite values to replace manual edits inside managed cells.
+Duplicate IDs, unkeyed nonempty rows, invalid headers, and folder/spreadsheet
+mismatches fail before response-row writes. SQLite schema and Phase 5
+processing rules are unchanged. Service-account OAuth scopes are limited to
+Drive metadata read and Sheets access. Real Google API access remains
+unverified without the owner's credential file, folder ID, and spreadsheet ID.
 
 ## Superseded
 

@@ -2,8 +2,8 @@
 
 Approved foundation: 2026-11-25. Updated for Phase 3 (D10), Phase 4 (D11),
 Sprint 1 (D12), and the Phase 5 workflow approved by the Project Lead on
-2026-11-28 (P5.1, Issue #8). P5.18 technical verification and formal Phase 5
-acceptance remain pending:
+2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete;
+formal Phase 5 acceptance remains with the Project Lead:
 [PHASE_5_WORKFLOW_DESIGN.md](PHASE_5_WORKFLOW_DESIGN.md). Implementation status:
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -45,9 +45,9 @@ rules below, writes to the database.
 |---|---------|----------------|--------|--------|
 | 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented; real OpenAI behavior and accuracy not verified |
 | 2 | Backend API | UI/client reads and one-email proposal analysis; no workflow trigger | `app/api/` | Implemented; processing results and review queue are read-only |
-| 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented in Phase 5; P5.18 and owner acceptance pending |
+| 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented; P5.18 technical report prepared; formal owner acceptance pending |
 | 4 | Database persistence | Six STRICT tables, append-only history, access helpers | `app/db.py` | Implemented; schema version 1 |
-| 5 | Google Drive / Sheets sync | One current row per organization in designated Drive Sheet | Phase 6 (not yet implemented) | **Not implemented** |
+| 5 | Google Drive / Sheets sync | Service-account sync of current SQLite responses, upserted by organization ID | `app/sheets.py`, `app/sync_sheets.py` | Implemented and mock-tested; real Google connection not verified |
 | 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to API only | `app/main.py`, `app/ui/` | Six pages, including processing status and read-only review queue; manual actions/search filters are Phase 7 |
 
 The current runtime shape:
@@ -66,10 +66,17 @@ CLI: app.process_demo ─► app.agent pipeline ─► app.analyzer
                          │                         │
                          ▼                         └── OpenAI request outside DB write transaction
                     SQLite source of truth
+
+CLI: app.sync_sheets ─► SQLite current-response projection ─► Drive metadata check
+                                           │                         │
+                                           └─────────────────────────┴─► Sheets API
+                                                        (explicit local command)
 ```
 
-Gmail (Phase 9) and Google Sheets in Drive (Phase 6) are **not implemented**;
-the Google Sheet in a designated Drive folder remains the intended output.
+Google Sheets synchronization is implemented as an explicit CLI; it does not
+add an HTTP write endpoint or run automatically after email processing.
+Gmail (Phase 9) remains unimplemented. Real Google API access is unverified
+until owner-provided credentials and identifiers are configured.
 
 ## 2. Email processing workflow
 
@@ -422,19 +429,39 @@ the relevant version.
 
 - Google **Service Account**; access only to the one shared Drive folder and
   Sheet. No OAuth. The JSON key file stays in git-ignored `credentials/`.
-- **One current row per organization**, keyed by organization ID; sync
-  upserts by that key, so no duplicate rows. Every organization with a
-  response gets a row, including `REJECTED` and flagged ones.
-- Columns (Azerbaijani headers): organization ID, organization, contact
+- **One current row per organization with a stored response**, keyed by
+  organization ID. `CONFIRMED`, `PARTIAL`, `REJECTED`, and `NEEDS_REVIEW`
+  responses are included; organizations with no response have no row.
+- `python -m app.sync_sheets` runs the sync explicitly. It reads current
+  responses from SQLite and never triggers email processing or changes the
+  database. Sync is not exposed as an HTTP endpoint.
+- The service account must be able to read metadata for the configured Drive
+  folder and spreadsheet, and edit the spreadsheet. The spreadsheet's parent
+  folder must match `GOOGLE_DRIVE_FOLDER_ID`.
+- The first worksheet must be empty or have the exact configured A:V header
+  row. On an empty worksheet, the CLI writes only the header row. It does not
+  create a Drive folder or spreadsheet, invent IDs, or migrate existing data.
+- Columns A:V (Azerbaijani headers): organization ID, organization, contact
   email, status (Azerbaijani label), rejection reason, contact person (name,
   position, phone, email), representative 1 (first name, last name,
   position, email), representative 2 (same), manual review (Bəli / Xeyr),
   review reasons (Azerbaijani), missing fields, last email date, last sync.
 - Representatives beyond two are not shown in the sheet; they are preserved
   in SQLite and the row's review reasons show `MORE_THAN_TWO_REPRESENTATIVES`.
-- The sheet shows only current state; history (emails, response versions,
-  logs) stays in SQLite. Manual sheet edits are overwritten by the next
-  sync; corrections are made in the dashboard.
+- Existing rows are matched by the unique organization ID in column A. New
+  rows are appended; existing rows are updated only in the managed A:V range.
+  Duplicate IDs, keyless nonempty rows, or unexpected headers abort before
+  data writes. Unknown rows and columns beyond V are preserved. No delete or
+  clear request is issued.
+- Values are sent with Sheets `RAW` input mode. The current row is a
+  projection only; email bodies, AI evidence, credentials and processing logs
+  are never synchronized. Google failures are retried for transient API
+  responses, then mapped to safe messages without provider response bodies.
+- The sheet shows only current state; immutable history (emails, response
+  versions, logs) stays in SQLite. As approved in D7, manual edits within the
+  managed A:V cells are overwritten by the next sync; corrections must be
+  recorded in SQLite through an authorized workflow. Phase 7 manual UI actions
+  are not yet implemented. Run sync invocations serially.
 - Emails that could not be matched to an organization have no sheet row;
   they appear only in the dashboard review screen.
 
@@ -586,7 +613,8 @@ app/
     matching.py, context.py, validation.py, updates.py
     pipeline.py, review.py, reprocessing.py
   process_demo.py  synthetic demo processing CLI               (Phase 5)
-  # Google Sheets service is Phase 6 and not implemented yet.
+  sheets.py       service-account Drive validation and safe Sheets upsert (Phase 6)
+  sync_sheets.py  explicit SQLite-to-Sheets CLI (Phase 6)
 data/demo/         synthetic emails, organizations, expected results (Phase 2)
 .streamlit/        Streamlit theme and local server settings  (Sprint 1)
 tests/             pytest suites (offline)

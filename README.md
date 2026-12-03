@@ -20,8 +20,8 @@ cədvəlidir (hələ hazır deyil).
 | AI Email Analyzer: bir məktubu OpenAI ilə analiz edir, **yalnız təklif** qaytarır | 🟡 hazırdır, saxta müştəri ilə test olunub; **real API ilə yoxlanılmayıb** |
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
-| Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 qəbul yoxlamaları davam edir |
-| Google Drive / Sheets | ❌ Phase 6 |
+| Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
+| Google Drive / Sheets | 🟡 Service-account sinxronizasiya CLI-si və mock testləri tətbiq edilib; real Google bağlantısı konfiqurasiya gözləyir |
 | Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | ❌ Phase 7; hazırkı yoxlama növbəsi yalnız oxuma üçündür |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
@@ -40,24 +40,29 @@ yazır. `expected_results.json` yalnız test oracle-ıdır və emal zamanı oxun
 | HTTP müştəri | HTTPX 0.29.0 |
 | Verilənlər bazası | SQLite (Python `sqlite3`, ORM yoxdur) |
 | AI | OpenAI Python SDK 3.60.0 (Responses API, strict Structured Outputs) |
+| Google | google-auth 2.63.2, google-api-python-client 2.202.0 (Phase 6) |
 | Konfiqurasiya | python-dotenv 1.2.4 |
 | Testlər | pytest 9.2.0 |
 
 ## 3. Arxitektura
 
 ```
-Brauzer ─► Streamlit (127.0.0.1:8501)  — Ana səhifə, Təşkilatlar, Demo e-poçtlar, Sistem haqqında
+Brauzer ─► Streamlit (127.0.0.1:8501)  — 6 read-only pages
               │ HTTP (API_BASE_URL)
               ▼
           FastAPI (127.0.0.1:8000, /api/v1, /docs, /redoc)
             │                  │                     │
             ▼                  ▼                     ▼
       SQLite (app/db.py)   demo emails.json    AI Analyzer (app/analyzer.py) ─► OpenAI
-      təşkilatlar          yalnız oxuma         yalnız təklif, bazaya yazmır
+      read models          source fixture      proposal only; no DB writes
+
+python -m app.process_demo ─► Phase 5 pipeline ─► SQLite
+python -m app.sync_sheets  ─► current response rows ─► Google Drive/Sheets
 ```
 
-Tətbiq edilmiş: Phase 5 emal axını (`app/agent/`) və demo CLI. Planlaşdırılan
-(hələ yoxdur): Phase 6 Google Sheets və Phase 9 Gmail. Ətraflı:
+Tətbiq edilmiş: Phase 5 emal axını (`app/agent/`), demo CLI, Phase 6 Google
+Sheets service-account sync CLI (`app/sheets.py`, `app.sync_sheets`). Real
+Google credentials/IDs are not configured. Phase 9 Gmail remains planned. Ətraflı:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 4. Qovluq strukturu
@@ -71,6 +76,8 @@ event-management-agent/
 │   ├── analyzer.py         # AI Email Analyzer (Phase 4)
 │   ├── bootstrap.py        # bazanın hazırlanması (idempotent)
 │   ├── process_demo.py     # demo məktubların Phase 5 emalı
+│   ├── sheets.py           # Phase 6 Drive yoxlaması və Sheets upsert xidməti
+│   ├── sync_sheets.py      # Phase 6 sinxronizasiya CLI-si
 │   ├── agent/              # qəbul, dublikat, uyğunlaşdırma, yoxlama, yeniləmə, tarixçə
 │   ├── api/                # FastAPI: main.py, dependencies.py, routes/, schemas/
 │   └── ui/                 # Streamlit: API client, components, six pages
@@ -120,11 +127,28 @@ Copy-Item .env.example .env
 | `DATABASE_PATH` | SQLite faylı (default `data/event_agent.db`) |
 | `API_BASE_URL` | Streamlit-in müraciət etdiyi API (default `http://127.0.0.1:8000`) |
 | `GOOGLE_SERVICE_ACCOUNT_FILE`, `GOOGLE_SHEET_ID` | Phase 6 üçün |
+| `GOOGLE_DRIVE_FOLDER_ID` | Phase 6-da spreadsheet-in təyin edilmiş qovluqda olduğunu yoxlamaq üçün |
 
 OpenAI açarı Ana səhifə, health, təşkilatlar, demo məktublar, Swagger və
 offline testlər üçün lazım deyil. Live analyzer testləri yalnız
 `RUN_LIVE_OPENAI_TESTS=1` və açar/model təyin edildikdə işləyir. `.env` commit
 edilmir.
+
+Google sinxronizasiyası üçün service account JSON faylını git-ignored
+`credentials/` qovluğunda saxlayın, həmin hesabla Drive qovluğunu və Sheet-i
+paylaşın, sonra `GOOGLE_DRIVE_FOLDER_ID` və `GOOGLE_SHEET_ID` təyin edin.
+Əvvəlcə `GOOGLE_SERVICE_ACCOUNT_FILE` yolunu yoxlayın. Sinxronizasiya:
+
+```powershell
+.venv\Scripts\python.exe -m app.sync_sheets
+```
+
+Əmr cari cavabı olan təşkilatları SQLite-dan oxuyub birinci worksheet-də
+upsert edir. D7 üzrə A:V sahəsi tətbiq tərəfindən idarə olunur və növbəti
+sinxronizasiyada SQLite dəyərləri həmin sahələrdə manual düzəlişləri əvəz edir.
+Qalan sətirlər/sütunlar silinmir; SQLite tarixçəsi dəyişmir. Yalnız bir
+sinxronizasiyanı eyni anda başladın. Credentials və IDs olmadığı üçün real
+Google bağlantısı hələ yoxlanılmayıb.
 
 ## 7. Bazanın hazırlanması
 
@@ -166,10 +190,11 @@ azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 .venv\Scripts\python.exe -m pytest -q
 ```
 
-2026-12-03, Python 3.13, dedicated acceptance worktree: **821 passed,
-9 skipped** (`RUN_LIVE_OPENAI_TESTS=0`; nine live OpenAI tests skipped).
-The full command and other fresh verification results are in
-[docs/P5_18_ACCEPTANCE_REPORT.md](docs/P5_18_ACCEPTANCE_REPORT.md).
+P5.18 snapshot (2026-12-03): **821 passed, 9 skipped**. Current combined
+Phase 5/6 suite: **835 passed, 9 skipped** (`RUN_LIVE_OPENAI_TESTS=0`; nine
+live OpenAI tests skipped). See the [P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md)
+and [Phase 6 report](docs/PHASE_6_ACCEPTANCE_REPORT.md) for exact commands
+and limits.
 
 | Fayl | Nə yoxlanılır | Say |
 |------|---------------|-----|
@@ -225,9 +250,10 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
-Prioritet ardıcıllıq: P5.18 texniki yoxlaması və Layihə Rəhbərinin Phase 5
-qəbulu, sonra Phase 6 Google Sheets, sonra Phase 7 panel və əl ilə yoxlama.
-Phase 8–12 bu işlərin əhatəsinə daxil deyil.
+P5.18 texniki yoxlamaları tamamlanıb; formal Phase 5 qəbulunu Layihə Rəhbəri
+qərarlaşdıracaq. Sonrakı açıq icazəyə əsasən Phase 6 mock-verified tətbiqi
+hazırlanıb, real Google bağlantısı gözləyir. Phase 7 planı hazırlanıb və
+icazəni gözləyir. Phase 8–12 hazırkı əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 

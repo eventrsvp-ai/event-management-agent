@@ -224,7 +224,7 @@ No schema migration is required by the current design.
 | P5.17 / #24 | Security and robustness tests | #17 |
 | P5.18 / #25 | Documentation, full verification, final acceptance | #19, #21–#24 |
 
-The dependency column records the historical implementation order. The Phase 5 components and integration tasks are present in the current `main`; P5.18 remains the technical documentation/verification gate.
+The dependency column records the historical implementation order. The Phase 5 components and integration tasks are present in `main`; P5.18 documentation and technical verification are recorded in [P5_18_ACCEPTANCE_REPORT.md](P5_18_ACCEPTANCE_REPORT.md). Formal acceptance still belongs to the Project Lead.
 
 ## 11. P5.1 decisions approved by the Project Lead
 
@@ -240,6 +240,6 @@ and implemented in Phase 5:
 ## 12. P5.1 approval record and P5.18 boundary
 
 Issue #8 records the Project Lead's P5.1 approval on 2026-11-28. This design
-approval is distinct from P5.18 and formal Phase 5 acceptance. P5.18 must
-verify the current documents and fresh technical checks; it must not mark the
-phase formally accepted or close Issue #25 without the Project Lead's decision.
+approval is distinct from P5.18 and formal Phase 5 acceptance. The P5.18
+report records the current documents and fresh technical checks. Only the
+Project Lead may mark the phase formally accepted or close Issue #25.

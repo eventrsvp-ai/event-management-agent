@@ -5,6 +5,7 @@ ENV_VARS = (
     "OPENAI_MODEL",
     "DATABASE_PATH",
     "GOOGLE_SERVICE_ACCOUNT_FILE",
+    "GOOGLE_DRIVE_FOLDER_ID",
     "GOOGLE_SHEET_ID",
     "API_BASE_URL",
 )
@@ -21,6 +22,7 @@ def test_defaults_when_nothing_configured(monkeypatch):
     assert settings.openai_api_key == ""
     assert settings.database_path == "data/event_agent.db"
     assert settings.google_service_account_file == "credentials/service-account.json"
+    assert settings.google_drive_folder_id == ""
 
 
 def test_reads_values_from_env_file(monkeypatch, tmp_path):
@@ -30,6 +32,7 @@ def test_reads_values_from_env_file(monkeypatch, tmp_path):
         "OPENAI_API_KEY=test-key-123\n"
         "OPENAI_MODEL=test-model\n"
         "DATABASE_PATH=custom.db\n"
+        "GOOGLE_DRIVE_FOLDER_ID=folder-abc\n"
         "GOOGLE_SHEET_ID=sheet-abc\n",
         encoding="utf-8",
     )
@@ -37,6 +40,7 @@ def test_reads_values_from_env_file(monkeypatch, tmp_path):
     assert settings.openai_api_key == "test-key-123"
     assert settings.openai_model == "test-model"
     assert settings.database_path == "custom.db"
+    assert settings.google_drive_folder_id == "folder-abc"
     assert settings.google_sheet_id == "sheet-abc"
 
 
