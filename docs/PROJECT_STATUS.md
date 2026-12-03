@@ -39,7 +39,7 @@ current results.
 
 | Check | Result |
 |-------|--------|
-| Full Phase 5 + Phase 6 pytest suite | 850 passed, 9 skipped in 84.36s; live OpenAI checks skipped (credentials not configured) |
+| Full Phase 5 + Phase 6 pytest suite | 850 passed, 9 skipped in 85.59s; live OpenAI checks skipped (credentials not configured) |
 | Phase 6/config targeted tests | 28 passed |
 | `pip check` | Passed: no broken requirements |
 | `git diff --check` | Passed on current working diff |

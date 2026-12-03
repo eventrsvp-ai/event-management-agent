@@ -76,7 +76,7 @@ git diff --check
 
 Results:
 
-- **Full Phase 5 + Phase 6 suite:** 850 passed, 9 skipped in 84.36 seconds.
+- **Full Phase 5 + Phase 6 suite:** 850 passed, 9 skipped in 85.59 seconds.
   Skipped cases are the live OpenAI analyzer tests; mocks do not establish
   OpenAI or model accuracy.
 - **Phase 6/config targeted tests:** 28 passed. Mock coverage includes
