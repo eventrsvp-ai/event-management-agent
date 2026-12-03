@@ -23,10 +23,13 @@ credentials were not available, so no live Google request or write was made.
   from SQLite. It exports `CONFIRMED`, `PARTIAL`, `REJECTED`, and
   `NEEDS_REVIEW`; organizations without a stored response have no row, in
   accordance with approved D7 and ARCHITECTURE §8.
-- The CLI is `python -m app.sync_sheets`. It verifies Drive folder and
-  spreadsheet metadata and requires the spreadsheet to be inside the
-  configured folder. It uses the service account with Drive metadata-read and
-  Sheets scopes.
+- `python -m app.check_sheets` performs a read-only preflight without opening
+  SQLite or writing spreadsheet data. It validates credential-file
+  readability, Drive folder and spreadsheet access, metadata, and worksheet
+  headers, using the Sheets read-only OAuth scope.
+- `python -m app.sync_sheets` previews the target worksheet and planned row
+  counts by default. `--confirm-write` is required to apply writes. It uses the
+  service account with Drive metadata-read and Sheets scopes.
 - A:V are the managed Azerbaijani-header columns. The first worksheet must be
   empty or have the exact header row. An empty sheet receives only the header.
   Existing rows are indexed by organization ID; new response rows are
@@ -60,17 +63,18 @@ git diff --check
 
 Results:
 
-- **Full Phase 5 + Phase 6 suite:** 835 passed, 9 skipped in 73.32 seconds.
+- **Full Phase 5 + Phase 6 suite:** 842 passed, 9 skipped in 68.60 seconds.
   Skipped cases are the live OpenAI analyzer tests; mocks do not establish
   OpenAI or model accuracy.
-- **Phase 6/config targeted tests:** 19 passed. Mock coverage includes
+- **Phase 6/config targeted tests:** 26 passed. Mock coverage includes
   service-account construction and least-privilege scopes; folder/spreadsheet
   identity checks; first-sheet/header rules; all response statuses; append
   followed by stable-ID update; duplicate/keyless row rejection; preservation
   of unrelated rows/cells; sanitized errors; missing IDs/credentials; and a
-  CLI path that does not create or change a missing/unconfigured database.
+  read-only connection checks, preview-only CLI behavior, and a CLI path that
+  does not create or change a missing/unconfigured database.
 - **pip check:** passed; no broken requirements.
-- **git diff --check:** passed on the final staged source/documentation diff.
+- **git diff --check:** passed on the current working diff.
 - **FastAPI:** latest P6 dependency environment started on `127.0.0.1:18765`;
   health returned `ok`, database available with 7 organizations, and OpenAI
   not configured. The database was under `$env:TEMP`.
@@ -99,11 +103,17 @@ installed dependencies.
 
 ## Live Google verification status
 
-**Not verified.** No real service-account credential file, Drive folder ID,
-or spreadsheet ID was supplied. All Phase 6 API behaviors above were tested
+**NOT VERIFIED — credentials and resource identifiers not provided.** No real
+service-account credential file, Drive folder ID, or spreadsheet ID was
+supplied. All Phase 6 API behaviors above were tested
 with fake services; Drive permissions, spreadsheet access, actual sheet
 headers, and real sync results remain unknown. Full Phase 6 completion must
 not be claimed until a successful real connection and sync are observed.
+
+Connection-only verification is read-only: no spreadsheet data is created,
+overwritten, or deleted. A controlled sync may be considered only after the
+preflight succeeds, the worksheet and write behavior are reviewed, and the
+Project Lead confirms the specific target and plan.
 
 ## Known limitations and remaining risks
 

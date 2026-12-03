@@ -432,15 +432,24 @@ the relevant version.
 - **One current row per organization with a stored response**, keyed by
   organization ID. `CONFIRMED`, `PARTIAL`, `REJECTED`, and `NEEDS_REVIEW`
   responses are included; organizations with no response have no row.
-- `python -m app.sync_sheets` runs the sync explicitly. It reads current
-  responses from SQLite and never triggers email processing or changes the
-  database. Sync is not exposed as an HTTP endpoint.
+- `python -m app.check_sheets` is a read-only preflight: it validates local
+  credential-file readability, Drive folder and spreadsheet access, spreadsheet
+  metadata, and the first worksheet's header structure. It uses the Sheets
+  read-only OAuth scope, does not require or access SQLite, and issues no write
+  requests.
+- `python -m app.sync_sheets` previews the target worksheet and planned insert /
+  update counts by default, without writing. `--confirm-write` is required to
+  apply the plan. It reads current responses from SQLite and never triggers
+  email processing or changes the database. Sync is not exposed as an HTTP
+  endpoint.
 - The service account must be able to read metadata for the configured Drive
   folder and spreadsheet, and edit the spreadsheet. The spreadsheet's parent
   folder must match `GOOGLE_DRIVE_FOLDER_ID`.
 - The first worksheet must be empty or have the exact configured A:V header
-  row. On an empty worksheet, the CLI writes only the header row. It does not
-  create a Drive folder or spreadsheet, invent IDs, or migrate existing data.
+  row. The read-only preflight accepts an empty worksheet without initializing
+  it. During an explicitly confirmed sync, an empty worksheet receives the
+  header row before response rows. It does not create a Drive folder or
+  spreadsheet, invent IDs, or migrate existing data.
 - Columns A:V (Azerbaijani headers): organization ID, organization, contact
   email, status (Azerbaijani label), rejection reason, contact person (name,
   position, phone, email), representative 1 (first name, last name,

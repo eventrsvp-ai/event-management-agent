@@ -11,7 +11,7 @@ Project Lead acceptance.
 | Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 and Phase 6 work are isolated in focused branches from this base. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | P5.18 technical verification and documentation are complete. Formal Phase 5 acceptance remains with the Project Lead; Issue #25 is open. |
-| Phase 6 | Service-account config, SQLite projection, folder/spreadsheet validation, and explicit Sheets upsert CLI implemented; full 835-test regression passes. Real Google access and data write remain unverified pending credentials and IDs. |
+| Phase 6 | Service-account config, SQLite projection, folder/spreadsheet validation, read-only connection preflight, and preview-first Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
 | Phase 7 | Implementation plan is prepared and awaits Project Lead approval. Full dashboard search/filtering and manual approve/correct/match actions remain unimplemented. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
@@ -39,13 +39,13 @@ current results.
 
 | Check | Result |
 |-------|--------|
-| Full Phase 5 + Phase 6 pytest suite | 835 passed, 9 skipped in 73.32s; live OpenAI checks disabled |
-| Phase 6/config targeted tests | 19 passed |
+| Full Phase 5 + Phase 6 pytest suite | 842 passed, 9 skipped in 68.60s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests | 26 passed |
 | `pip check` | Passed: no broken requirements |
-| `git diff --check` | Passed on final staged diff |
-| Secret scan | Gitleaks 8.30.1: no findings in current project files or across 100 commits |
+| `git diff --check` | Passed on current working diff |
+| Secret scan | Gitleaks 8.30.1: no findings in tracked project files plus the new preflight CLI; previous history scan of 100 commits had no findings |
 | FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
-| Live Google | Not run: no service-account file, Drive folder ID, or spreadsheet ID provided |
+| Live Google | NOT VERIFIED — credentials and resource identifiers not provided; no live request or write made |
 
 The SQLite schema stayed at version 1. Google tests use fakes and temporary
 SQLite databases; they verify client construction and sync request behavior,

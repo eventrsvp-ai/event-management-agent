@@ -9,6 +9,7 @@ from googleapiclient import discovery
 from app import db
 from app.config import Settings
 from app import sync_sheets
+from app import check_sheets
 from app.sheets import (
     DRIVE_FOLDER_MIME_TYPE,
     HEADERS,
@@ -17,8 +18,11 @@ from app.sheets import (
     SheetsApiError,
     SheetsConfigurationError,
     SheetsDataError,
+    SHEETS_READONLY_SCOPE,
     build_google_clients,
     current_response_rows,
+    check_google_connection,
+    preview_current_responses,
     sync_current_responses,
 )
 
@@ -127,7 +131,7 @@ class FakeSpreadsheet:
         self.value_api = FakeValues(rows)
 
     def get(self, **kwargs):
-        return Request({"sheets": [{"properties": {"title": "Responses", "index": 0}}]})
+        return Request({"sheets": [{"properties": {"title": "Responses", "index": 0, "sheetId": 42}}]})
 
     def values(self):
         return self.value_api
@@ -315,9 +319,113 @@ def test_service_account_clients_use_scoped_credentials_without_network(tmp_path
     assert all(client[2] is credential and client[3] is False for client in observed["clients"])
 
 
+def test_read_only_client_uses_read_only_sheets_scope(tmp_path, monkeypatch):
+    key_file = tmp_path / "synthetic-service-account.json"
+    key_file.write_text("{}", encoding="utf-8")
+    observed = {}
+    monkeypatch.setattr(
+        Credentials, "from_service_account_file",
+        lambda filename, *, scopes: observed.setdefault("scopes", scopes) or object(),
+    )
+    monkeypatch.setattr(discovery, "build", lambda api, version, **kwargs: api)
+    build_google_clients(settings(google_service_account_file=str(key_file)), read_only=True)
+    assert SHEETS_READONLY_SCOPE in observed["scopes"]
+    assert "https://www.googleapis.com/auth/spreadsheets" not in observed["scopes"]
+
+
 def test_missing_service_account_file_is_safe(tmp_path):
     with pytest.raises(SheetsConfigurationError, match="file is unavailable"):
         build_google_clients(settings(google_service_account_file=str(tmp_path / "absent.json")))
+
+
+def test_read_only_connection_check_validates_metadata_and_never_writes(tmp_path):
+    credential = tmp_path / "service-account.json"
+    credential.write_text("mock-only", encoding="utf-8")
+    sheets = FakeSheets([list(HEADERS), ["ORG-001"] + [""] * (len(HEADERS) - 1)])
+    result = check_google_connection(
+        settings(google_service_account_file=str(credential)),
+        drive_service=FakeDrive(), sheets_service=sheets,
+    )
+    assert result.worksheet_title == "Responses"
+    assert result.worksheet_id == 42
+    assert result.worksheet_status == "valid"
+    assert result.keyed_row_count == 1
+    assert sheets.spreadsheet.value_api.writes == []
+
+
+def test_read_only_connection_check_allows_empty_sheet_and_rejects_bad_headers(tmp_path):
+    credential = tmp_path / "service-account.json"
+    credential.write_text("mock-only", encoding="utf-8")
+    empty = FakeSheets([])
+    result = check_google_connection(
+        settings(google_service_account_file=str(credential)),
+        drive_service=FakeDrive(), sheets_service=empty,
+    )
+    assert result.worksheet_status == "empty"
+    assert result.keyed_row_count == 0
+    assert empty.spreadsheet.value_api.writes == []
+    wrong = FakeSheets([["unexpected"]])
+    with pytest.raises(SheetsDataError, match="headers"):
+        check_google_connection(
+            settings(google_service_account_file=str(credential)),
+            drive_service=FakeDrive(), sheets_service=wrong,
+        )
+    assert wrong.spreadsheet.value_api.writes == []
+
+
+def test_connection_check_requires_readable_local_credential_path(tmp_path):
+    with pytest.raises(SheetsConfigurationError, match="file is unavailable"):
+        check_google_connection(
+            settings(google_service_account_file=str(tmp_path / "missing.json")),
+            drive_service=FakeDrive(), sheets_service=FakeSheets([]),
+        )
+
+
+def test_sync_preview_reports_plan_without_writes(tmp_path):
+    conn = make_database(tmp_path / "preview.db")
+    add_response(conn, "ORG-001", "CONFIRMED")
+    sheets = FakeSheets([])
+    try:
+        preview = preview_current_responses(
+            conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets,
+        )
+        assert preview.worksheet_title == "Responses"
+        assert preview.initialize_header is True
+        assert (preview.inserted, preview.updated) == (1, 0)
+        assert sheets.spreadsheet.value_api.writes == []
+    finally:
+        conn.close()
+
+
+def test_preflight_cli_needs_no_database_and_reports_read_only(monkeypatch, capsys):
+    from app.sheets import ConnectionCheck
+    monkeypatch.setattr(
+        check_sheets, "check_google_connection",
+        lambda settings: ConnectionCheck("Demo", "Responses", 42, "empty", 0),
+    )
+    assert check_sheets.main() == 0
+    output = capsys.readouterr().out
+    assert "read-only" in output
+    assert "No spreadsheet data was written" in output
+
+
+def test_sync_cli_defaults_to_preview_and_requires_write_flag(tmp_path, monkeypatch, capsys):
+    from app.sheets import SyncPreview
+    path = tmp_path / "cli.sqlite"
+    conn = make_database(path)
+    conn.close()
+    monkeypatch.setattr(sync_sheets, "load_settings", lambda: Settings(database_path=str(path)))
+    monkeypatch.setattr(
+        sync_sheets, "preview_current_responses",
+        lambda conn, *, settings: SyncPreview("Responses", True, 1, 0),
+    )
+    def forbidden_write(*args, **kwargs):
+        raise AssertionError("default CLI path must not write")
+    monkeypatch.setattr(sync_sheets, "sync_current_responses", forbidden_write)
+    assert sync_sheets.main() == 0
+    output = capsys.readouterr().out
+    assert "Target worksheet: Responses" in output
+    assert "Preview only" in output
 
 
 def test_cli_does_not_create_or_mutate_a_database_when_missing(tmp_path, monkeypatch):

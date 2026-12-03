@@ -134,21 +134,35 @@ offline testlər üçün lazım deyil. Live analyzer testləri yalnız
 `RUN_LIVE_OPENAI_TESTS=1` və açar/model təyin edildikdə işləyir. `.env` commit
 edilmir.
 
-Google sinxronizasiyası üçün service account JSON faylını git-ignored
-`credentials/` qovluğunda saxlayın, həmin hesabla Drive qovluğunu və Sheet-i
-paylaşın, sonra `GOOGLE_DRIVE_FOLDER_ID` və `GOOGLE_SHEET_ID` təyin edin.
-Əvvəlcə `GOOGLE_SERVICE_ACCOUNT_FILE` yolunu yoxlayın. Sinxronizasiya:
+Google yoxlaması üçün service account JSON faylını qorunan lokal qovluğa
+yerləşdirin; məzmununu chat-a göndərməyin və Git-ə əlavə etməyin. `GOOGLE_SERVICE_ACCOUNT_FILE`
+yalnız lokal fayl yolunu, `GOOGLE_DRIVE_FOLDER_ID` təyin edilmiş Drive qovluğunu,
+`GOOGLE_SHEET_ID` isə spreadsheet-i göstərir. Real yoxlama üçün Project Lead bu
+üç dəyəri ayrıca təqdim etməlidir. Əvvəlcə DB-dən asılı olmayan, yalnız oxuyan
+preflight-i başladın:
+
+```powershell
+.venv\Scripts\python.exe -m app.check_sheets
+```
+
+Bu əmr hesabı, qovluq/spreadsheet əlçatanlığını, spreadsheet metadata-sını və
+ilk worksheet-in başlıq quruluşunu yoxlayır; məlumat yazmır. Sinxronizasiya CLI-si
+default olaraq yalnız planı göstərir:
 
 ```powershell
 .venv\Scripts\python.exe -m app.sync_sheets
 ```
+
+Planın worksheet və saylarını yoxladıqdan və yazma davranışını təsdiqlədikdən
+sonra yazmaq üçün `--confirm-write` parametrini açıq şəkildə verin.
 
 Əmr cari cavabı olan təşkilatları SQLite-dan oxuyub birinci worksheet-də
 upsert edir. D7 üzrə A:V sahəsi tətbiq tərəfindən idarə olunur və növbəti
 sinxronizasiyada SQLite dəyərləri həmin sahələrdə manual düzəlişləri əvəz edir.
 Qalan sətirlər/sütunlar silinmir; SQLite tarixçəsi dəyişmir. Yalnız bir
 sinxronizasiyanı eyni anda başladın. Credentials və IDs olmadığı üçün real
-Google bağlantısı hələ yoxlanılmayıb.
+Live Google bağlantısı və sinxronizasiya hələ yoxlanılmayıb; credentials və
+resource ID-lər təqdim edilməyib.
 
 ## 7. Bazanın hazırlanması
 
@@ -191,8 +205,8 @@ azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 ```
 
 P5.18 snapshot (2026-12-03): **821 passed, 9 skipped**. Current combined
-Phase 5/6 suite: **835 passed, 9 skipped** (`RUN_LIVE_OPENAI_TESTS=0`; nine
-live OpenAI tests skipped). See the [P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md)
+Phase 5/6 suite: **841 passed, 9 skipped** (live OpenAI tests skipped because
+live credentials were not configured). See the [P5.18 report](docs/P5_18_ACCEPTANCE_REPORT.md)
 and [Phase 6 report](docs/PHASE_6_ACCEPTANCE_REPORT.md) for exact commands
 and limits.
 

@@ -11,7 +11,7 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 | ReDoc | <http://127.0.0.1:8000/redoc> |
 | OpenAPI JSON | <http://127.0.0.1:8000/openapi.json> |
 | Autentifikasiya | **Yoxdur** — yalnız lokal inkişaf üçün (NFR-08) |
-| Google Sheets sync | HTTP endpoint yoxdur; ayrıca `python -m app.sync_sheets` CLI |
+| Google Sheets | HTTP endpoint yoxdur; read-only preflight: `python -m app.check_sheets`; plan və açıq təsdiqli yazma: `python -m app.sync_sheets` CLI |
 
 İşə salma (layihənin kök qovluğundan):
 
@@ -32,7 +32,7 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 - **Təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite-a idxal olunur; təşkilat endpoint-ləri bazadan oxuyur.
 - **10 demo məktub** `data/demo/emails.json`-da mənbə fixture-larıdır. Emal yalnız `python -m app.process_demo` CLI-si ilə başladılır; API emal başlatmır. Demo siyahısındakı `processed` demo məktublarından biri üçün avtomatik `STATE_CHANGE` qeydlərindən başqa emal jurnalı addımının bazada olduğunu göstərir.
 - Emal nəticələri, saxlanmış məktublar və baxış növbəsi yalnız oxuma endpoint-ləri ilə göstərilir.
-- Google Sheets sinxronizasiyası bu HTTP API-nin endpoint-i deyil. Ayrı CLI yalnız konfiqurasiya edilmiş service account, Drive folder və spreadsheet ilə işləyir; onun yazma sahəsi və xətaların idarəsi [ARCHITECTURE.md §8](ARCHITECTURE.md#8-google-sheets)-də göstərilib.
+- Google Sheets sinxronizasiyası bu HTTP API-nin endpoint-i deyil. `app.check_sheets` credential faylını, Drive folder-i, spreadsheet metadata-sını və worksheet başlığını oxumaqla yoxlayır, DB-dən istifadə etmir və heç nə yazmır. `app.sync_sheets` default olaraq worksheet hədəfini və plan saylarını göstərir; faktiki yazma üçün `--confirm-write` tələb olunur. Yalnız lokal credential yolu və təsdiqlənmiş folder/sheet ID-lər konfiqurasiya edilməlidir. Ətraflı: [ARCHITECTURE.md §8](ARCHITECTURE.md#8-google-sheets).
 - **`data/demo/expected_results.json` yalnız testlər üçündür** və heç bir endpoint tərəfindən qaytarılmır.
 - **`POST /api/v1/analyze`** göndərilən bir məktubu analiz edir və **nəticəni saxlamır**.
 - **Real OpenAI inteqrasiyası yoxlanılmayıb**: mock və fixture testləri real API uyğunluğunu və model dəqiqliyini sübut etmir. Live nəticə yalnız uğurlu real sorğu qeydə alındıqda bildirilə bilər.

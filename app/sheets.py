@@ -15,6 +15,7 @@ DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
 SPREADSHEET_MIME_TYPE = "application/vnd.google-apps.spreadsheet"
 DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.metadata.readonly"
 SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets"
+SHEETS_READONLY_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly"
 MAX_RETRIES = 3
 
 HEADERS = (
@@ -79,6 +80,23 @@ class SyncResult:
     updated: int
 
 
+@dataclass(frozen=True)
+class ConnectionCheck:
+    spreadsheet_title: str
+    worksheet_title: str
+    worksheet_id: int | None
+    worksheet_status: str
+    keyed_row_count: int
+
+
+@dataclass(frozen=True)
+class SyncPreview:
+    worksheet_title: str
+    initialize_header: bool
+    inserted: int
+    updated: int
+
+
 _SYNC_LOCK = Lock()
 
 
@@ -103,7 +121,7 @@ def _safe_api_error(exc: Exception) -> SheetsApiError:
     return SheetsApiError(message)
 
 
-def build_google_clients(settings: Settings):
+def build_google_clients(settings: Settings, *, read_only: bool = False):
     """Build narrowly scoped Drive metadata and Sheets clients from a local key."""
     if not settings.google_service_account_file:
         raise SheetsConfigurationError("GOOGLE_SERVICE_ACCOUNT_FILE is not configured.")
@@ -115,7 +133,8 @@ def build_google_clients(settings: Settings):
         from googleapiclient.discovery import build
 
         credentials = Credentials.from_service_account_file(
-            str(credential_path), scopes=[DRIVE_SCOPE, SHEETS_SCOPE]
+            str(credential_path),
+            scopes=[DRIVE_SCOPE, SHEETS_READONLY_SCOPE if read_only else SHEETS_SCOPE],
         )
         drive = build("drive", "v3", credentials=credentials, cache_discovery=False)
         sheets = build("sheets", "v4", credentials=credentials, cache_discovery=False)
@@ -140,6 +159,20 @@ def _required_settings(settings: Settings) -> None:
         raise SheetsConfigurationError("Missing Google configuration: " + ", ".join(missing))
 
 
+def validate_configuration(settings: Settings) -> Path:
+    """Validate required IDs and local credential readability without loading credentials."""
+    _required_settings(settings)
+    credential_path = Path(settings.google_service_account_file).expanduser()
+    if not credential_path.is_file():
+        raise SheetsConfigurationError("Configured Google service-account file is unavailable.")
+    try:
+        with credential_path.open("rb") as key_file:
+            key_file.read(1)
+    except OSError:
+        raise SheetsConfigurationError("Configured Google service-account file is not readable.") from None
+    return credential_path
+
+
 def _execute(request):
     try:
         return request.execute(num_retries=MAX_RETRIES)
@@ -148,7 +181,7 @@ def _execute(request):
         raise _safe_api_error(exc) from None
 
 
-def _sheet_title(drive, sheets, settings: Settings) -> str:
+def _sheet_metadata(drive, sheets, settings: Settings) -> tuple[str, dict[str, Any]]:
     folder = _execute(drive.files().get(
         fileId=settings.google_drive_folder_id,
         fields="id,mimeType,trashed",
@@ -158,7 +191,7 @@ def _sheet_title(drive, sheets, settings: Settings) -> str:
 
     file = _execute(drive.files().get(
         fileId=settings.google_sheet_id,
-        fields="id,mimeType,parents,trashed",
+        fields="id,name,mimeType,parents,trashed",
     ))
     if file.get("mimeType") != SPREADSHEET_MIME_TYPE or file.get("trashed"):
         raise SheetsConfigurationError("Configured file ID is not an accessible spreadsheet.")
@@ -167,12 +200,16 @@ def _sheet_title(drive, sheets, settings: Settings) -> str:
 
     metadata = _execute(sheets.spreadsheets().get(
         spreadsheetId=settings.google_sheet_id,
-        fields="sheets(properties(title,index))",
+        fields="sheets(properties(title,index,sheetId))",
     ))
     tabs = [entry["properties"] for entry in metadata.get("sheets", [])]
     if not tabs:
         raise SheetsDataError("Configured spreadsheet has no worksheet tab.")
-    return min(tabs, key=lambda item: item.get("index", 0))["title"]
+    return file.get("name", ""), min(tabs, key=lambda item: item.get("index", 0))
+
+
+def _sheet_title(drive, sheets, settings: Settings) -> str:
+    return _sheet_metadata(drive, sheets, settings)[1]["title"]
 
 
 def _quoted_range(title: str, cells: str) -> str:
@@ -206,6 +243,68 @@ def _validate_existing_rows(rows: list[list[Any]]) -> dict[str, int]:
             raise SheetsDataError("Spreadsheet contains duplicate organization IDs; no rows were changed.")
         found[organization_id] = row_number
     return found
+
+
+def check_google_connection(
+    settings: Settings | None = None,
+    *,
+    drive_service=None,
+    sheets_service=None,
+) -> ConnectionCheck:
+    """Read-only check of credentials, resource access, metadata and worksheet shape."""
+    settings = settings if settings is not None else load_settings()
+    validate_configuration(settings)
+    if (drive_service is None) != (sheets_service is None):
+        raise ValueError("Drive and Sheets test clients must be provided together.")
+    if drive_service is None:
+        drive_service, sheets_service = build_google_clients(settings, read_only=True)
+    try:
+        spreadsheet_title, tab = _sheet_metadata(drive_service, sheets_service, settings)
+        rows = _read_rows(sheets_service, settings.google_sheet_id, tab["title"])
+        keys = _validate_existing_rows(rows)
+    except SheetsSyncError:
+        raise
+    except Exception as exc:
+        raise _safe_api_error(exc) from None
+    return ConnectionCheck(
+        spreadsheet_title=spreadsheet_title,
+        worksheet_title=tab["title"],
+        worksheet_id=tab.get("sheetId"),
+        worksheet_status="empty" if not rows else "valid",
+        keyed_row_count=len(keys),
+    )
+
+
+def preview_current_responses(
+    conn,
+    *,
+    settings: Settings | None = None,
+    drive_service=None,
+    sheets_service=None,
+) -> SyncPreview:
+    """Inspect the destination and compute counts without issuing any write request."""
+    settings = settings if settings is not None else load_settings()
+    _required_settings(settings)
+    if (drive_service is None) != (sheets_service is None):
+        raise ValueError("Drive and Sheets test clients must be provided together.")
+    rows_to_sync = current_response_rows(conn)
+    if drive_service is None:
+        drive_service, sheets_service = build_google_clients(settings)
+    try:
+        _, tab = _sheet_metadata(drive_service, sheets_service, settings)
+        existing_rows = _read_rows(sheets_service, settings.google_sheet_id, tab["title"])
+        existing = _validate_existing_rows(existing_rows)
+    except SheetsSyncError:
+        raise
+    except Exception as exc:
+        raise _safe_api_error(exc) from None
+    update_count = sum(1 for row in rows_to_sync if row[0] in existing)
+    return SyncPreview(
+        worksheet_title=tab["title"],
+        initialize_header=not existing_rows,
+        inserted=len(rows_to_sync) - update_count,
+        updated=update_count,
+    )
 
 
 def _field_labels(values: list[str]) -> str:

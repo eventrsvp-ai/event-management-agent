@@ -4,13 +4,21 @@ from __future__ import annotations
 
 import sys
 import sqlite3
+import argparse
 
 from app import db
 from app.config import load_settings
-from app.sheets import SheetsSyncError, sync_current_responses
+from app.sheets import SheetsSyncError, preview_current_responses, sync_current_responses
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--confirm-write",
+        action="store_true",
+        help="apply the displayed synchronization plan to the configured worksheet",
+    )
+    args = parser.parse_args(argv or [])
     settings = load_settings()
     path = db.resolve_db_path(settings.database_path)
     if not path.is_file():
@@ -19,6 +27,13 @@ def main() -> int:
     try:
         conn = db.connect(path)
         try:
+            preview = preview_current_responses(conn, settings=settings)
+            print(f"Target worksheet: {preview.worksheet_title}")
+            print(f"Header initialization required: {'yes' if preview.initialize_header else 'no'}")
+            print(f"Planned rows: {preview.inserted} new, {preview.updated} updated")
+            if not args.confirm_write:
+                print("Preview only; no spreadsheet data was written. Re-run with --confirm-write after reviewing this target and plan.")
+                return 0
             result = sync_current_responses(conn, settings=settings)
         finally:
             conn.close()
@@ -33,4 +48,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
