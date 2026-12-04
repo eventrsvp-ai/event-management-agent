@@ -5,6 +5,8 @@
 credentials/
 /secrets/
 *service-account*.json
+# Google Cloud's downloaded key filename uses the project ID prefix.
+eventrsvp-ai-*.json
 token.json
 .streamlit/secrets.toml
 
