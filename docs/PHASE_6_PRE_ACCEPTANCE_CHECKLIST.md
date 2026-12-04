@@ -1,7 +1,7 @@
 # Phase 6 — Pre-Acceptance and Phase 7 Readiness Checklist
 
 **Updated:** 2026-12-04  
-**Scope:** Record Phase 6 live acceptance evidence and prepare PR #60 for merge. The controlled Google write below was separately approved by the Project Lead; Phase 7 implementation starts only after PR #60 merges.
+**Scope:** Final record of Phase 6 live acceptance and PR #60 merge. The controlled Google write was separately approved by the Project Lead; Phase 7 start authorization is recorded below.
 
 ## Verified baseline
 
@@ -9,7 +9,7 @@
 - Phase 6 code is implemented and mock-verified in PR #60.
 - Recorded Phase 6 regression: 850 passed, 9 skipped; 28 targeted Google tests passed.
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
-- PR #60 is open, marked Ready for review, and targets `main`. The latest `main` is integrated into the Phase 6 branch with merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`; compare reports 33 commits ahead and 0 behind. This is a merge-based sync, not a rebase.
+- PR #60 was marked Ready and squash-merged into `main` on 2026-12-04 as `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`.
 - GitHub Actions run #6 on the latest checked head completed successfully: 850 passed, 9 skipped; `pip check` reported no broken requirements. The nine skips are the live OpenAI tests, which were intentionally disabled.
 - Live Google preflight succeeded on 2026-12-04 against `EventRSVP Responses` / `Лист1` (worksheet ID 0). The Project Lead reviewed and approved the seven-row plan; controlled sync completed with 7 inserts and 0 updates. A follow-up preview recognized all seven Organization IDs and planned 0 new / 7 timestamp-only updates.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
@@ -20,12 +20,12 @@
 - [x] Preserve the approved Phase 5 acceptance and Phase 7 design changes from `main` during the merge.
 - [x] Confirm the resulting PR diff contains only intended Phase 6 implementation, configuration, tests, CI, and supporting documentation.
 - [x] Confirm `.gitignore` ignores `/secrets/`; the Service Account JSON remained local and was not committed.
-- [ ] Run a secret scan against tracked files and Git history. Never print or commit credentials.
+- [x] Gitleaks 8.30.1 scan recorded no findings in non-ignored project files or the 103-commit history; the Service Account JSON remained local and was not committed.
 - [x] GitHub Actions full regression on the pre-merge head: 850 passed, 9 skipped; `pip check` clean.
 - [x] GitHub Actions run #16 passed on the merge-synced code head `b0dd46947d937bdb120c270166e1129a1269d91a` (full regression and `pip check`).
-- [ ] GitHub Actions run #30 (final docs-updated head) must complete successfully before merge. The branch was merge-synced with `main`, not rebased.
-- [ ] Run `pip check` and `git diff --check`.
-- [x] Update the PR description and acceptance report with live verification evidence; the final head SHA and run result are recorded before merge.
+- [x] GitHub Actions run #32 passed on the final PR #60 head (full regression suite and `pip check`). The branch was merge-synced with `main`, not rebased.
+- [x] `pip check` passed in GitHub Actions run #32; `git diff --check` passed in the recorded local verification. The final documentation changes were inspected for trailing whitespace before this follow-up PR.
+- [x] Update the PR description and acceptance report with live verification evidence, final head SHA, and CI result.
 
 Branch sync with `main` has already been completed using merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`. Do not rebase or force-push this shared branch. For any further inspection, use read-only status/compare commands.
 
@@ -98,16 +98,16 @@ The current implementation exports organizations with a stored response only. Or
 
 - [x] Branch is synchronized with current `main` (33 ahead / 0 behind; merge-based sync, no rebase).
 - [x] Full regression and dependency check passed in GitHub Actions run #16 on the code head; the final docs-updated head still needs its CI result.
-- [ ] Final GitHub Actions regression workflow run #30 passes on the documentation-updated head.
+- [x] GitHub Actions regression workflow run #32 passed on the final PR #60 head.
 - [x] Read-only Google preflight succeeded against the designated folder and spreadsheet.
 - [x] Preview was reviewed and matched the approved sheet contract (7 INSERT, 0 UPDATE).
 - [x] Controlled sync was explicitly approved, executed (7 inserted, 0 updated), and followed by a read preview confirming all 7 stable IDs.
-- [x] PR #60 is marked Ready for review.
-- [ ] PR #60 is merged into `main`.
+- [x] PR #60 was marked Ready for review and merged into `main` (squash merge `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`).
+- [x] PR #60 is merged into `main` (squash merge `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`).
 - [x] `docs/PROJECT_STATUS.md` and `docs/PHASE_6_ACCEPTANCE_REPORT.md` record the live evidence and remaining limitations.
 
 ## Phase 7 start gate
 
-Phase 7 design is approved in `docs/PHASE_7_MANUAL_REVIEW_DESIGN.md` (PR #61 / Issue #35). The Project Lead has explicitly authorized Yunis to start Issues #36–#42 immediately after PR #60 merges into `main`. Do not begin implementation before that merge.
+Phase 7 design is approved in `docs/PHASE_7_MANUAL_REVIEW_DESIGN.md` (PR #61 / Issue #35). PR #60 has merged into `main`, and the Project Lead has explicitly authorized Yunis to start Issues #36–#42 now. Phase 7 implementation is unblocked under the approved scope.
 
 The approved Phase 7 decisions remain authoritative. Do not reopen settled design questions or broaden the approved workflow during implementation.
