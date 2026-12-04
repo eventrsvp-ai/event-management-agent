@@ -7,11 +7,10 @@ imtina etdikdə imtina (səbəbi yazılıbsa, səbəbi ilə) qeydə alınır. N�
 yekun təyinatı Google Drive-dakı müəyyən qovluqda saxlanan Google Sheets
 cədvəlidir; Phase 6 real Google bağlantısı və yeddi təşkilatın ilkin sinxronizasiyası 2026-12-04 tarixində uğurla yoxlanılıb.
 
-> **Cari vəziyyət (2026-12-04):** Phase 5 rəsmi qəbul edilib (PR #59). Phase 6
-> real Google preflight və təsdiqlənmiş sinxronizasiya ilə yoxlanılıb: `EventRSVP
-> Responses` cədvəlinə 7 təşkilat yazılıb. PR #60 formal merge üçün hazırlanır.
-> Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 merge-dən və
-> Project Lead-in start təsdiqindən sonra başlayır. Ətraflı:
+> **Cari vəziyyət (2026-12-04):** Phase 5 qəbul edilib (PR #59), Phase 6 real
+> Google preflight və təsdiqlənmiş yeddi təşkilatın sinxronizasiyası ilə qəbul
+> edilib (PR #60 merged). Project Lead Phase 7 implementasiyasına start verib;
+> Yunis Issues #36–#42 üzrə təsdiqlənmiş dizayn əsasında başlaya bilər. Ətraflı:
 > [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## 1. Hazırkı imkanlar
@@ -23,7 +22,7 @@ cədvəlidir; Phase 6 real Google bağlantısı və yeddi təşkilatın ilkin si
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
 | Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
-| Google Drive / Sheets | ✅ Real Google bağlantısı yoxlanılıb; 7 təşkilat uğurla yazılıb; PR #60 merge mərhələsindədir |
+| Google Drive / Sheets | ✅ Real Google bağlantısı və 7 təşkilatın sinxronizasiyası yoxlanılıb; Phase 6 PR #60 `main`-ə merge edilib |
 | Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 qəbulundan sonra |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
@@ -281,9 +280,9 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 
 Phase 5 rəsmi qəbul edilib (PR #59, Issue #25 bağlanıb). Phase 6 real Google
 preflight və 7 təşkilatın sinxronizasiyası ilə 2026-12-04 tarixində yoxlanılıb;
-PR #60 `main`-ə merge üçün hazırlanır. Phase 7 manual-review dizaynı PR #61-də
-təsdiqlənib; implementasiya Phase 6 merge-dən və Project Lead-in açıq start
-təsdiqindən sonra başlayır. Phase 8–12 hazırkı əhatəyə daxil deyil.
+PR #60 `main`-ə merge edilib. Phase 7 manual-review dizaynı PR #61-də
+təsdiqlənib və Project Lead implementasiyaya start verib. Yunis Issues #36–#42
+üzrə başlaya bilər. Phase 8–12 hazırkı əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 
