@@ -90,6 +90,7 @@ version and changes no current response.
 | `git diff --check` | Clean |
 | Live OpenAI tests | Skipped (`RUN_LIVE_OPENAI_TESTS` not enabled, no credentials) |
 | Live Google | Not run in Phase 7 (no Sheets code changed) |
+| Dependency pin | First CI run failed (147 tests) because CI installed `opentelemetry-api` 1.46.0, an unpinned FastAPI dependency whose new `get_logger()` signature breaks FastAPI 0.165 on every request. `requirements.txt` now pins `opentelemetry-api==1.45.2`. Fresh venv from `requirements.txt`: 986 passed, 9 skipped; with 1.46.0 the failure reproduces. |
 
 Commits on the branch (oldest first): `c4e354e` #36, `fc20db2` #40 service,
 `3991ada` + `6d637d1` #40 API, `737d363` #37, `d4e6a00` #38, `e6a211e`
