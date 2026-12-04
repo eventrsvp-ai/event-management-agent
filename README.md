@@ -23,7 +23,7 @@ cədvəlidir; Phase 6 sinxronizasiya kodu hazırlanıb, lakin real Google bağla
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
 | Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
 | Google Drive / Sheets | 🟡 Service-account sinxronizasiya CLI-si və mock testləri tətbiq edilib; real Google bağlantısı konfiqurasiya gözləyir |
-| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | ❌ Phase 7; hazırkı yoxlama növbəsi yalnız oxuma üçündür |
+| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 qəbulundan sonra |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
 
