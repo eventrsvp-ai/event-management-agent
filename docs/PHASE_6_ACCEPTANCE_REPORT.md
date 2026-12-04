@@ -3,7 +3,7 @@
 **Prepared:** 2026-12-03
 **Branch:** `feature/phase-6-google-sheets-sync`
 **Base:** P5.18 report commit `0faa124578ae21f24289198486b6c82b4c84ed7c`
-**Status:** P2 hardening implemented and mock-verified. Full Phase 6 acceptance remains pending a real Google connection and approved live synchronization.
+**Status:** Live Google Drive/Sheets connection and controlled seven-row synchronization verified on 2026-12-04; PR #60 is ready for formal merge.
 
 ## Scope
 
@@ -11,8 +11,9 @@ Implement the approved service-account-based export of current SQLite response
 state to a designated Google Sheet in a designated Drive folder. This phase
 adds environment configuration, the sync service and CLI, mocked API tests,
 and synchronized architecture/API/configuration documentation. SQLite schema
-and Phase 5 business rules are unchanged. Google IDs and service-account
-credentials were not available, so no live Google request or write was made.
+and Phase 5 business rules are unchanged. Live Google verification was
+subsequently performed from the Project Lead's local Windows environment; the
+Service Account key remained local and was not committed.
 
 ## Implementation overview
 
@@ -115,19 +116,37 @@ were kept under the OS temporary directory. A whole-directory scan that
 included ignored `.venv` dependencies produced example/test-string matches;
 the final repository-only scan excluded that installed environment.
 
-## Live Google verification status
+## Live Google verification (2026-12-04)
 
-**NOT VERIFIED — credentials and resource identifiers not provided.** No real
-service-account credential file, Drive folder ID, or spreadsheet ID was
-supplied. All Phase 6 API behaviors above were tested
-with fake services; Drive permissions, spreadsheet access, actual sheet
-headers, and real sync results remain unknown. Full Phase 6 completion must
-not be claimed until a successful real connection and sync are observed.
+The Project Lead performed the real Google checks from the local Windows
+worktree. The Service Account JSON and local `.env` were not uploaded or
+committed.
 
-Connection-only verification is read-only: no spreadsheet data is created,
-overwritten, or deleted. A controlled sync may be considered only after the
-preflight succeeds, the worksheet and write behavior are reviewed, and the
-Project Lead confirms the specific target and plan.
+1. **Read-only preflight succeeded.** `python -m app.check_sheets` returned
+   `Google connection verified (read-only)`. The target spreadsheet was
+   `EventRSVP Responses`; the first worksheet was `Лист1` (worksheet ID
+   `0`). At preflight time the worksheet was empty with zero keyed rows.
+   No spreadsheet data was written by the preflight.
+2. **Preview was reviewed.** `python -m app.sync_sheets` planned seven new
+   rows and zero updates, covering `ORG-001` through `ORG-007`, including
+   `ORG-003` (Северный Мост Консалтинг). No contact values were printed in
+   the preview.
+3. **The Project Lead explicitly approved the exact fingerprint and ran the
+   controlled write.** Fingerprint:
+   `f5e503d9f14f1aeffe1b8768de60984455fa065b7ff2c94958daf2a9ce1d64a8`.
+   The CLI returned `Sinxronizasiya tamamlandı: 7 yeni, 0 yenilənmiş sətir.`
+4. **A subsequent preview read the existing rows by stable Organization ID.**
+   It planned `0 new, 7 updated`; for all seven rows the only changed field
+   was `Son sinxronizasiya`. No second write was performed. This confirms the
+   seven IDs were found rather than planned as duplicate appends. The timestamp
+   behavior is expected: preview uses a `<SYNC_TIMESTAMP>` marker while an
+   applied sync writes the actual current timestamp, so a later preview sees
+   column V as differing even when the business fields are unchanged.
+
+The live read and write demonstrate that the configured Service Account had
+the required access to the designated Drive folder and spreadsheet and that
+the seven-row upsert completed. No credential JSON, key contents, or token
+were included in repository changes.
 
 ## Known limitations and remaining risks
 
@@ -148,13 +167,18 @@ Project Lead confirms the specific target and plan.
   spreadsheet, and the required Drive and Sheets APIs must be enabled.
 - Manual edits within managed A:V cells are overwritten on sync under D7.
   Phase 7 approve/correct/manual-match UI actions remain unimplemented.
+- A preview after a completed sync reports timestamp-only updates in column V,
+  because preview uses a stable placeholder and each applied sync writes a fresh
+  timestamp. The stable Organization IDs prevent duplicate row appends.
 - Real Google API quotas, permissions, rate-limit behavior and worksheet
   compatibility have not been exercised.
 
 ## Acceptance recommendation
 
-Recommend **mocked implementation acceptance** for the code, configuration,
-security boundaries, upsert contract and offline regression evidence. Do not
-mark Phase 6 complete or formally accepted yet: the approved completion
-criteria require a real folder/spreadsheet connection and observed data sync.
-Owner-provided credentials and identifiers are the remaining external input.
+The live acceptance checks are now evidenced: read-only preflight succeeded,
+the exact seven-row plan was reviewed and approved, and the controlled write
+returned seven inserts with zero updates. The subsequent preview recognized
+all seven stable Organization IDs and proposed no new rows. The live Google
+acceptance gate is therefore satisfied. PR #60 remains to be marked ready,
+pass its latest CI run, and merge into `main`; Phase 7 then requires the
+Project Lead's start authorization.
