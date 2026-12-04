@@ -282,12 +282,13 @@ else:
     queue = result.data
     matched = [item for item in queue["emails"] if item["match_status"] == "matched"]
     unmatched = [item for item in queue["emails"] if item["match_status"] == "unmatched"]
-    col1, col2, col3, col4, col5 = st.columns(5)
+    col1, col2, col3, col4 = st.columns(4)                          # ≤ 4 columns per row (§7)
     col1.metric("Cəmi", queue["total"], icon=":material/rule:", border=True)
     col2.metric("Cavablar", len(queue["organizations"]), icon=":material/apartment:", border=True)
     col3.metric("Bağlı məktublar", len(matched), icon=":material/mail:", border=True)
     col4.metric("Uyğunlaşmamış məktublar", len(unmatched), icon=":material/link_off:", border=True)
-    col5.metric("Alınmayan emallar", len(queue["failed"]), icon=":material/error:", border=True)
+    st.columns(4)[0].metric("Alınmayan emallar", len(queue["failed"]), icon=":material/error:",
+                            border=True)
 
     if queue["total"] == 0:
         empty_state("Növbə boşdur — hazırda əl ilə yoxlama tələb edən element yoxdur.")

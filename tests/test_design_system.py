@@ -140,3 +140,12 @@ def test_review_queue_page_shows_empty_state_and_history_note(ui_with_empty_list
     infos = [i.value for i in at.info]
     assert any("yeni dəyişməz qeyd" in i for i in infos)
     assert any("Növbə boşdur" in i for i in infos)
+
+
+def test_no_page_puts_more_than_four_columns_in_a_row():
+    """DESIGN_SYSTEM §7: at most 4 columns per row (they stack on narrow screens)."""
+    for path in (ROOT / "app" / "ui").rglob("*.py"):
+        for count in re.findall(r"st\.columns\((\d+)", path.read_text(encoding="utf-8")):
+            assert int(count) <= 4, f"{path.name}: st.columns({count})"
+        for spec in re.findall(r"st\.columns\(\[([^\]]*)\]", path.read_text(encoding="utf-8")):
+            assert len(spec.split(",")) <= 4, f"{path.name}: st.columns([{spec}])"

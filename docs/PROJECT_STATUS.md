@@ -12,7 +12,7 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
 | Phase 6 | Formally accepted and merged via PR #60 into `main` on 2026-12-04 (merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`). Live preflight succeeded; the approved Google Sheets write inserted 7 rows, 0 updated; follow-up preview recognized all 7 IDs. GitHub Actions run #32 passed on the final PR head. |
-| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. PR #60 is now merged. The Project Lead has authorized Yunis to begin Issues #36–#42; implementation may start now under the approved scope. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. Issues #36–#42 are implemented on branch `feature/phase-7-dashboard-manual-review` (local commits; not yet pushed, no PR). Awaiting Project Lead review and acceptance. Report: [PHASE_7_REPORT.md](PHASE_7_REPORT.md). |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -114,8 +114,10 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
    `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`; run #32 passed on its final head.
    The Project Lead has authorized Yunis to begin Phase 7 Issues #36–#42 now.
 3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
-   Phase 6 has been accepted and merged; the Project Lead has authorized
-   implementation of Issues #36–#42 to begin now.
+   Issues #36–#42 are implemented and tested on branch
+   `feature/phase-7-dashboard-manual-review` (local; push and PR only after
+   the team's go-ahead). Evidence: [PHASE_7_REPORT.md](PHASE_7_REPORT.md).
+   Next: Project Lead review, PR, CI, acceptance.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -142,5 +144,5 @@ completion percentage. Do not infer project completion from closed issues.
 Phase 5 has been formally accepted; its historical P5.18 verification record
 remains unchanged. Phase 6 live Google verification is complete and PR #60 is
 merged into `main` (merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`).
-The Project Lead has authorized Phase 7 implementation to start now under the
-approved manual-review design; Issues #36–#42 are unblocked.
+Phase 7 (Issues #36–#42) is implemented on a feature branch under the
+approved manual-review design and is **not yet accepted or merged**.
