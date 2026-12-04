@@ -3,7 +3,7 @@
 **Prepared:** 2026-12-03
 **Branch:** `feature/phase-6-google-sheets-sync`
 **Base:** P5.18 report commit `0faa124578ae21f24289198486b6c82b4c84ed7c`
-**Status:** Live Google Drive/Sheets connection and controlled seven-row synchronization verified on 2026-12-04; PR #60 is ready for formal merge.
+**Status:** Live Google Drive/Sheets connection and controlled seven-row synchronization verified on 2026-12-04; PR #60 merged into `main` on 2026-12-04.
 
 ## Scope
 
@@ -175,10 +175,12 @@ were included in repository changes.
 
 ## Acceptance recommendation
 
-The live acceptance checks are now evidenced: read-only preflight succeeded,
-the exact seven-row plan was reviewed and approved, and the controlled write
+The live acceptance checks are complete: read-only preflight succeeded, the
+exact seven-row plan was reviewed and approved, and the controlled write
 returned seven inserts with zero updates. The subsequent preview recognized
-all seven stable Organization IDs and proposed no new rows. The live Google
-acceptance gate is therefore satisfied. PR #60 remains to be marked ready,
-pass its latest CI run, and merge into `main`; Phase 7 then requires the
-Project Lead's start authorization.
+all seven stable Organization IDs and proposed no new rows. PR #60 was marked
+ready and squash-merged into `main` on 2026-12-04 (merge commit
+`0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`). GitHub Actions run #32 passed on
+the final PR head, including the full regression suite and `pip check`. The
+Project Lead has authorized Yunis to start Phase 7 Issues #36–#42 now that the
+Phase 6 merge is complete.
