@@ -8,11 +8,11 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 22 commits ahead / 0 behind; `main` was integrated into the Phase 6 branch by merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`. |
+| Repository base | `main` includes Phase 6 merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824` (2026-12-04); PR #60 is closed and merged. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
-| Phase 6 | Service-account integration, read-only preflight, and fingerprint-confirmed sync are implemented. Live preflight succeeded against `EventRSVP Responses` / `Лист1`; the Project Lead approved and completed the seven-row write (7 new, 0 updated). Follow-up preview recognized all 7 IDs and planned no inserts. PR #60 is being finalized for merge. |
-| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. The Project Lead has authorized Yunis to begin Issues #36–#42 immediately after PR #60 merges into `main`; do not start before that merge. |
+| Phase 6 | Formally accepted and merged via PR #60 into `main` on 2026-12-04 (merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`). Live preflight succeeded; the approved Google Sheets write inserted 7 rows, 0 updated; follow-up preview recognized all 7 IDs. GitHub Actions run #32 passed on the final PR head. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. PR #60 is now merged. The Project Lead has authorized Yunis to begin Issues #36–#42; implementation may start now under the approved scope. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -95,7 +95,7 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Google Drive/Sheets | Live Service Account access and controlled seven-row write verified 2026-12-04. Credentials remain machine-local and are not committed. Timestamp-only updates appear in subsequent previews by design. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
-| CI | GitHub Actions run #16 on head `b0dd46947d937bdb120c270166e1129a1269d91a` completed successfully. Documentation update commits require their own final workflow result before merge. |
+| CI | GitHub Actions run #32 passed on PR #60's final head `7692d25fe10d16b605fca5f110865d6367f01e0b`, including the full regression suite and `pip check`. The docs-only closure PR is separately checked. |
 | SQLite schema changes | Protected. Any proposed schema change requires a documented design and Project Lead approval. |
 | Email content | Untrusted. UI must continue to render it safely as plain text; AI output remains a proposal validated by backend code. |
 
@@ -110,11 +110,12 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
    preflight succeeded and the Project Lead approved a controlled write of
    seven rows to `EventRSVP Responses` / `Лист1` (7 inserted, 0 updated).
    A subsequent preview found all seven keys and planned timestamp-only
-   updates. Documentation and PR evidence are updated; merge PR #60. The
-   Project Lead has authorized Yunis to start Phase 7 immediately after merge.
+   updates. PR #60 was squash-merged into `main` as
+   `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`; run #32 passed on its final head.
+   The Project Lead has authorized Yunis to begin Phase 7 Issues #36–#42 now.
 3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
-   Implementation Issues #36–#42 remain blocked until Phase 6 is formally
-   accepted and merged into `main`, followed by Project Lead start approval.
+   Phase 6 has been accepted and merged; the Project Lead has authorized
+   implementation of Issues #36–#42 to begin now.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -139,7 +140,7 @@ completion percentage. Do not infer project completion from closed issues.
 ## Acceptance boundary
 
 Phase 5 has been formally accepted; its historical P5.18 verification record
-remains unchanged. Phase 6 live Google verification is complete: the preflight
-and controlled seven-row sync succeeded. Formal Phase 6 integration is pending
-PR #60 merge into `main`. The Project Lead has authorized Phase 7 to start
-immediately after that merge; no Phase 7 implementation is authorized before it.
+remains unchanged. Phase 6 live Google verification is complete and PR #60 is
+merged into `main` (merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`).
+The Project Lead has authorized Phase 7 implementation to start now under the
+approved manual-review design; Issues #36–#42 are unblocked.
