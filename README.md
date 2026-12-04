@@ -5,12 +5,13 @@ sistem. Təşkilat iştirakı təsdiqlədikdə nümayəndələrin adı, soyadı,
 təşkilatı, vəzifəsi və məktubda açıq yazılmış digər məlumatlar çıxarılır;
 imtina etdikdə imtina (səbəbi yazılıbsa, səbəbi ilə) qeydə alınır. Nəticələrin
 yekun təyinatı Google Drive-dakı müəyyən qovluqda saxlanan Google Sheets
-cədvəlidir (hələ hazır deyil).
+cədvəlidir; Phase 6 sinxronizasiya kodu hazırlanıb, lakin real Google bağlantısı hələ təsdiqlənməyib.
 
-> **Cari vəziyyət (2026-12-03):** Phase 5 emal axını `main`-də tətbiq edilib.
-> P5.18 texniki yoxlamaları tamamlanıb; rəsmi Phase 5 qəbulu Layihə
-> Rəhbərinin qərarını gözləyir. Phase 6 işinə ayrıca açıq icazə ilə başlanıb.
-> Ətraflı: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+> **Cari vəziyyət (2026-12-04):** Phase 5 rəsmi qəbul edilib və PR #59 `main`-ə
+> birləşdirilib. Phase 6 Google Sheets kodu mock testlərindən keçib; real Google
+> bağlantısı və sinxronizasiya hələ yoxlanılmayıb. Phase 7 manual-review dizaynı
+> təsdiqlənib; implementasiya Phase 6 qəbulundan sonra başlayacaq. Ətraflı:
+> [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## 1. Hazırkı imkanlar
 
@@ -134,8 +135,10 @@ offline testlər üçün lazım deyil. Live analyzer testləri yalnız
 `RUN_LIVE_OPENAI_TESTS=1` və açar/model təyin edildikdə işləyir. `.env` commit
 edilmir.
 
-Google yoxlaması üçün service account JSON faylını qorunan lokal qovluğa
-yerləşdirin; məzmununu chat-a göndərməyin və Git-ə əlavə etməyin. `GOOGLE_SERVICE_ACCOUNT_FILE`
+Google yoxlaması üçün service-account JSON faylını repozitoriyadan kənarda,
+qorunan lokal qovluqda saxlayın. Zərurət olduqda repozitoriyanın kökündəki
+`secrets/` qovluğundan istifadə edə bilərsiniz; bu qovluq `.gitignore`-a daxildir.
+Faylın məzmununu chat-a göndərməyin və Git-ə əlavə etməyin. `GOOGLE_SERVICE_ACCOUNT_FILE`
 yalnız lokal fayl yolunu, `GOOGLE_DRIVE_FOLDER_ID` təyin edilmiş Drive qovluğunu,
 `GOOGLE_SHEET_ID` isə spreadsheet-i göstərir. Real yoxlama üçün Project Lead bu
 üç dəyəri ayrıca təqdim etməlidir. Əvvəlcə DB-dən asılı olmayan, yalnız oxuyan
@@ -251,12 +254,12 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 - **Swagger UI və ReDoc** öz JavaScript/CSS fayllarını internetdəki CDN-dən yükləyir — **internet bağlantısı tələb olunur** (`/openapi.json` internetsiz də işləyir).
 - **API və Streamlit yalnız `127.0.0.1`-ə (localhost) bağlanır** — yalnız lokal inkişaf üçün.
 - **Autentifikasiya (Login / Sign Up) həyata keçirilməyib.** Sistemi lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
-- Google Drive / Sheets, Gmail və tam panel hələ yoxdur.
+- Google Drive / Sheets kodu Phase 6-da tətbiq edilib, lakin real hesabla yoxlanılmayıb. Gmail Phase 9, tam manual-review paneli isə Phase 7 əhatəsindədir.
 
 ## 13. Məxfilik və təhlükəsizlik
 
 - Konfiqurasiya dəyərləri mühit dəyişənləri ilə oxunur; `.env` lokal inkişaf
-  üçün nümunədir. `.env`, `credentials/` və baza faylları Git-ə düşməməlidir.
+  üçündür. `.env`, `credentials/`, `secrets/` və baza faylları Git-ə düşməməlidir.
 - OpenAI açarı interfeysə ötürülmür; API xətalarında texniki detallar göstərilmir.
 - Məktub məzmunu etibarsız məlumatdır; interfeysdə adi mətn kimi göstərilir.
 - OpenAI sorğuları `store=False` ilə göndərilir; bu, OpenAI-nin heç nə saxlamamasına zəmanət vermir (sui-istifadə monitorinqi jurnalları 30 günə qədər). Ətraflı: ARCHITECTURE §9a.
@@ -275,10 +278,11 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
-P5.18 texniki yoxlamaları tamamlanıb; formal Phase 5 qəbulunu Layihə Rəhbəri
-qərarlaşdıracaq. Sonrakı açıq icazəyə əsasən Phase 6 mock-verified tətbiqi
-hazırlanıb, real Google bağlantısı gözləyir. Phase 7 planı hazırlanıb və
-icazəni gözləyir. Phase 8–12 hazırkı əhatəyə daxil deyil.
+Phase 5 rəsmi qəbul edilib (PR #59, Issue #25 bağlanıb). Phase 6 mock-verified
+şəkildə hazırlanıb; PR #60 real Google bağlantısı və sinxronizasiya yoxlamasını
+gözləyir. Phase 7 manual-review dizaynı PR #61-də təsdiqlənib; implementasiya
+Phase 6 qəbulundan və ayrıca başlanğıc təsdiqindən sonra mümkündür. Phase 8–12
+hazırkı əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 
