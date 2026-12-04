@@ -1,6 +1,6 @@
 # Phase 7 — Manual Review Workflow Design (P7.1, #35)
 
-**Status:** Proposed for Project Lead review (P7.1), revision 2 (addresses the review on PR #61). Not approved yet.
+**Status:** Approved by the Project Lead on 2026-12-04 (revision 2).
 **Owner:** Yunis (Phase 7, #35–#42).
 **Scope:** Phase 7 only. Builds on the approved Phase 5 design (`docs/PHASE_5_WORKFLOW_DESIGN.md`, #8) and decisions D1–D13 in `docs/DECISIONS.md`.
 
@@ -97,7 +97,7 @@ On success, in one transaction: insert the resolution link (§7) → transition 
 
 An unrelated manual edit can no longer satisfy `APPLIED`: the reviewer must name the version, and the server records and validates the exact email ↔ version pair.
 
-## 5. State transitions (change to the Phase 5 guard — needs approval)
+## 5. State transitions (approved Project Lead decision; implementation in #40)
 
 | From | To | Who | Rule |
 |---|---|---|---|
@@ -155,7 +155,7 @@ The existing schema cannot represent "email E was applied by manual version V":
 - manual versions must have `source_email_id = NULL` (`response_versions` CHECK);
 - `processing_logs` has no version column; storing a version ID in its `ai_output` JSON would misuse an AI-output field.
 
-### 7.2 Smallest proposed change (needs approval, P7-8)
+### 7.2 Approved schema change (P7-8)
 
 One new append-only table, schema version **1 → 2**:
 
@@ -239,15 +239,15 @@ Creating organizations from email content; editing or deleting versions, emails,
 
 | # | Decision | Status |
 |---|---|---|
-| P7-1 | Manual exits from `NEEDS_REVIEW`: `→ NO_CHANGE`; `→ APPLIED` only with an explicit, validated email ↔ manual-version link (§4.4); reviewer-only guard flag (§5) | **revised — for approval** |
+| P7-1 | Manual exits from `NEEDS_REVIEW`: `→ NO_CHANGE`; `→ APPLIED` only with an explicit, validated email ↔ manual-version link (§4.4); reviewer-only guard flag (§5) | **approved** |
 | P7-2 | Reuse existing audit/log codes; no new log codes | approved |
 | P7-3 | Ordering watermark = latest AI source email's provider `received_at` | approved |
 | P7-4 | No reviewer identity or note in the unauthenticated MVP | approved |
-| P7-5 | Write protection: loopback + TrustedHost + **Origin validation + required custom header**, CORS disabled, JSON-only (§10.1) | **revised — for approval** |
-| P7-6 | Approve: judgment reasons cleared, data-derived recomputed | intent approved |
+| P7-5 | Write protection: loopback + TrustedHost + **Origin validation + required custom header**, CORS disabled, JSON-only (§10.1) | **approved** |
+| P7-6 | Approve: judgment reasons cleared, data-derived recomputed | **approved** |
 | P7-7 | "Cavab gözlənilir" display label + CSV export with formula protection (§11) | intent approved; formula rule **revised** |
-| P7-8 | **Schema v2:** one append-only `manual_resolutions` table for the `APPLIED` link (§7.2) | **new — for approval** |
-| P7-9 | Type A defined by non-empty current-version reasons, not by the aggregated flag (§3) | **revised — for approval** |
+| P7-8 | **Schema v2:** one append-only `manual_resolutions` table for the `APPLIED` link (§7.2) | **approved** |
+| P7-9 | Type A defined by non-empty current-version reasons, not by the aggregated flag (§3) | **approved** |
 
 ## 14. Implementation mapping (after the dependencies in the header are met)
 
@@ -263,11 +263,11 @@ Creating organizations from email content; editing or deleting versions, emails,
 
 ## 15. P7.1 acceptance checklist
 
-- [ ] Approve, correct, manual-match and resolve are unambiguous, including the exact `APPLIED` link (§4).
-- [ ] Review item types do not double-count reasons (§3).
-- [ ] State transitions and reason resolution are tabled (§5, §6).
-- [ ] Audit, schema addition, atomicity, stale and repeat-submission behaviour defined (§7, §9).
-- [ ] Local-only API contract with layered write protection (§10).
-- [ ] CSV formula-injection rule covers leading whitespace/control characters (§11).
-- [ ] Dependencies (#59 → #60 → Phase 6 acceptance) stated correctly (header).
-- [ ] Open decisions listed for Project Lead approval (§13).
+- [x] Approve, correct, manual-match and resolve are unambiguous, including the exact `APPLIED` link (§4).
+- [x] Review item types do not double-count reasons (§3).
+- [x] State transitions and reason resolution are tabled (§5, §6).
+- [x] Audit, schema addition, atomicity, stale and repeat-submission behaviour defined (§7, §9).
+- [x] Local-only API contract with layered write protection (§10).
+- [x] CSV formula-injection rule covers leading whitespace/control characters (§11).
+- [x] Dependencies (#59 → #60 → Phase 6 acceptance) stated correctly (header).
+- [x] Project Lead decisions recorded in §13.
