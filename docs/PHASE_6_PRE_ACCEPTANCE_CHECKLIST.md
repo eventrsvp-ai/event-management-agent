@@ -9,7 +9,7 @@
 - Phase 6 code is implemented and mock-verified in PR #60.
 - Recorded Phase 6 regression: 850 passed, 9 skipped; 28 targeted Google tests passed.
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
-- PR #60 is open as Draft and targets `main`. The current compare reports 6 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
+- PR #60 is open as Draft and targets `main`. The current compare reports 10 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
 - Live Google access has not been tested. No credentials, Drive Folder ID, or Spreadsheet ID are registered.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
 
@@ -81,7 +81,7 @@ After writing, re-run preview and verify row counts, stable Organization IDs, re
 
 ## Gate C — decisions to record before Phase 6 acceptance
 
-- [ ] Confirm whether the Google Sheet should contain only organizations with a stored response (current implementation / approved D7 behavior), or every invited organization with a display-only `Cavab gözlənilir` row. Do not change this behavior without an explicit decision and tests.
+- [x] Export contract follows approved D7 / ARCHITECTURE §8: one row per organization with a stored response; invited organizations without a stored response are omitted. The Phase 7 dashboard's `Cavab gözlənilir` label is a separate presentation rule and does not change the Phase 6 Sheet contract.
 - [ ] Confirm the actual spreadsheet and first worksheet are the designated resources.
 - [ ] Confirm whether the observed live sync result satisfies the project brief.
 - [ ] Record any live API permission, quota, or worksheet compatibility issue.
