@@ -104,9 +104,6 @@ The current implementation exports organizations with a stored response only. Or
 
 ## Phase 7 start gate
 
-Phase 7 design is already approved in `docs/PHASE_7_MANUAL_REVIEW_DESIGN.md` (PR #61 / Issue #35). Do not begin Issues #36–#42 until:
-
-1. Phase 6 is formally accepted and PR #60 is merged into `main`.
-2. The Project Lead explicitly confirms Phase 7 implementation may start.
+Phase 7 design is approved in `docs/PHASE_7_MANUAL_REVIEW_DESIGN.md` (PR #61 / Issue #35). The Project Lead has explicitly authorized Yunis to start Issues #36–#42 immediately after PR #60 merges into `main`. Do not begin implementation before that merge.
 
 The approved Phase 7 decisions remain authoritative. Do not reopen settled design questions or broaden the approved workflow during implementation.
