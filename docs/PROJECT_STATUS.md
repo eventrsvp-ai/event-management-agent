@@ -1,18 +1,18 @@
 # Project Status — Event Management Agent
 
-**Single source of truth for execution status.** This snapshot was prepared for
-P5.18 on 2026-12-03. It distinguishes implementation evidence from formal
-Project Lead acceptance.
+**Single source of truth for execution status.** Updated 2026-12-04 after
+Phase 5 acceptance and approval of the Phase 7 manual-review design. This file
+distinguishes implementation evidence from formal Project Lead acceptance.
 
 ## Current snapshot
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 and Phase 6 work are isolated in focused branches from this base. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`, but its head still needs rebasing: compare reports 6 commits ahead and 11 behind. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
-| Phase 5 acceptance | P5.18 technical verification and documentation are complete. Formal Phase 5 acceptance remains with the Project Lead; Issue #25 is open. |
+| Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
 | Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
-| Phase 7 | Implementation plan is prepared and awaits Project Lead approval. Full dashboard search/filtering and manual approve/correct/match actions remain unimplemented. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. Implementation Issues #36–#42 remain open and must not start until Phase 6 is accepted and merged and the Project Lead confirms the start. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -96,15 +96,16 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 ## Roadmap and dependencies
 
-1. P5.18 documentation and technical verification are complete, with the
-   acceptance report prepared. Issue #25 remains open until the Project Lead
-   makes the formal acceptance decision.
-2. Phase 6 implementation and mocked regression checks are prepared. The
-   live connection and target-sheet write criteria remain unverified until
-   owner-provided credentials and IDs are available; do not claim full Phase 6
-   completion without them.
-3. Phase 7 implementation plan is prepared in `docs/PHASE_7_IMPLEMENTATION_PLAN.md`;
-   do not begin implementation before Project Lead approval.
+1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
+2. Phase 6 implementation and mocked regression checks are prepared. PR #60
+   targets `main`, but its branch is 6 commits ahead / 11 behind and needs a
+   clean rebase plus a fresh full regression run. Live Google access and sync
+   remain unverified until the local service-account file, Drive Folder ID,
+   and Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
+   without the read-only preflight and an explicitly approved controlled sync.
+3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
+   Implementation Issues #36–#42 remain blocked until Phase 6 is formally
+   accepted and merged into `main`, followed by Project Lead start approval.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -128,6 +129,7 @@ completion percentage. Do not infer project completion from closed issues.
 
 ## Acceptance boundary
 
-P5.18 may recommend technical acceptance only after its fresh checks pass and
-the documents match the implementation. The Project Lead alone decides
-formal Phase 5 acceptance and whether Issue #25 is closed.
+Phase 5 has been formally accepted; its historical P5.18 verification record
+remains unchanged. Phase 6 has only mocked implementation acceptance so far;
+its live Google acceptance gate remains open. Phase 7 design approval does not
+authorize Phase 7 implementation before the Phase 6 gate is satisfied.
