@@ -219,20 +219,23 @@ else:
     else:
         empty_state("Filtrlərə uyğun təşkilat yoxdur.")
 
-    csv_file = api_client.export_responses_csv()
-    if csv_file.ok:
-        st.download_button("CSV kimi yüklə", data=csv_file.data, file_name=EXPORT_FILE_NAME,
-                           mime="text/csv", icon=":material/download:",
-                           help="Hər dəvət olunmuş təşkilat üçün bir sətir (Excel üçün UTF-8).")
-    else:
-        show_api_error("CSV faylı hazırlanmadı: " + csv_file.error)
+    # The file is built only when the button is clicked, not on every rerun (each
+    # keystroke in the search box reruns the page); the click itself causes no rerun.
+    st.download_button("CSV kimi yüklə", data=api_client.export_responses_csv_bytes,
+                       file_name=EXPORT_FILE_NAME, mime="text/csv", icon=":material/download:",
+                       on_click="ignore",
+                       help="Hər dəvət olunmuş təşkilat üçün bir sətir (Excel üçün UTF-8).")
 
     st.subheader("Cavabın təfərrüatları")
     names = {item["organization_id"]: item["organization_name"] for item in items}
-    answered = [org_id for org_id in names if org_id in current]
-    if responses is not None and responses.ok and not answered:
+    answered_all = [org_id for org_id in names if org_id in current]
+    visible = {row["ID"] for row in shown}
+    answered = [org_id for org_id in answered_all if org_id in visible]   # follows the table filters
+    if responses is not None and responses.ok and not answered_all:
         empty_state("Hələ heç bir təşkilatın cavabı emal edilməyib. Məktublar emal edildikdən "
                     "sonra statuslar və nümayəndələr burada görünəcək.")
+    elif answered_all and not answered:
+        empty_state("Filtrlərə uyğun cavab yoxdur.")
     elif answered:
         selected = st.selectbox("Təşkilat", answered,
                                 format_func=lambda org_id: f"{org_id} · {names[org_id]}")

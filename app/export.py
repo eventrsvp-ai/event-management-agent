@@ -58,17 +58,21 @@ def _rep_name(rep: dict[str, Any]) -> str:
     return f"{name} ({rep['position']})" if rep.get("position") else name
 
 
-def _last_email_date(conn: sqlite3.Connection, organization_id: str) -> str:
-    row = conn.execute(
-        "SELECT received_at FROM emails WHERE matched_organization_id = ? "
-        "AND duplicate_of_email_id IS NULL ORDER BY julianday(received_at) DESC, id DESC LIMIT 1",
-        (organization_id,)).fetchone()
-    return row[0] if row is not None else ""
+def _last_email_dates(conn: sqlite3.Connection) -> dict[str, str]:
+    """Latest non-duplicate email per organization, in one query (not one per organization)."""
+    rows = conn.execute(
+        "SELECT matched_organization_id, received_at FROM ("
+        "  SELECT matched_organization_id, received_at, ROW_NUMBER() OVER ("
+        "    PARTITION BY matched_organization_id ORDER BY julianday(received_at) DESC, id DESC) AS rn"
+        "  FROM emails WHERE matched_organization_id IS NOT NULL AND duplicate_of_email_id IS NULL"
+        ") WHERE rn = 1").fetchall()
+    return {row[0]: row[1] for row in rows}
 
 
 def participant_rows(conn: sqlite3.Connection) -> list[list[Any]]:
     """Rows of the participant table in organization ID order (unprotected values)."""
     responses = {r["organization_id"]: r for r in db.list_current_responses(conn)}
+    last_dates = _last_email_dates(conn)
     rows = []
     for org in db.list_organizations(conn):
         org_id = org["organization_id"]
@@ -76,7 +80,7 @@ def participant_rows(conn: sqlite3.Connection) -> list[list[Any]]:
         row: list[Any] = [org_id, org["organization_name"], org["invited_contact_email"]]
         if response is None:
             # status label, then 15 empty data cells (count .. other representatives)
-            row += [NO_RESPONSE_LABEL] + [""] * 15 + ["Xeyr", "", "", _last_email_date(conn, org_id)]
+            row += [NO_RESPONSE_LABEL] + [""] * 15 + ["Xeyr", "", "", last_dates.get(org_id, "")]
             rows.append(row)
             continue
         details = response["contact_details"] or {}
@@ -97,7 +101,7 @@ def participant_rows(conn: sqlite3.Connection) -> list[list[Any]]:
             "Bəli" if response["needs_manual_review"] else "Xeyr",
             _labels(response["review_reasons"], REVIEW_REASON_LABELS),
             _labels(response["missing_fields"], FIELD_LABELS),
-            _last_email_date(conn, org_id),
+            last_dates.get(org_id, ""),
         ]
         rows.append(row)
     for row in rows:

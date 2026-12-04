@@ -226,3 +226,13 @@ def test_organization_flagged_only_by_pending_email_is_not_type_a(client, api_db
     flagged = _items(client, "/api/v1/responses", needs_review="true")
     assert _ids(flagged, "organization_id") == ["ORG-001"]
     assert _items(client, "/api/v1/responses", version_review="true") == []
+
+
+@pytest.mark.parametrize("path", ["/api/v1/emails?state=NEEDS_REVIEW&state=APPLIED",
+                                  "/api/v1/responses?status=PARTIAL&status=REJECTED",
+                                  "/api/v1/responses?q=a&q=b"])
+def test_repeated_filter_is_refused_not_last_one_wins(client, path):
+    response = client.get(path)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "INVALID_FILTER"
+    assert "bir dəfə" in response.json()["detail"]["message"]

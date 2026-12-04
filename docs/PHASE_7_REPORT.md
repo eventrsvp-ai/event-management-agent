@@ -1,7 +1,7 @@
 # Phase 7 Report — Dashboard and Manual Review (Issues #36–#42)
 
 **Status:** implemented and tested on branch
-`feature/phase-7-dashboard-manual-review` (local commits, not pushed, no PR).
+`feature/phase-7-dashboard-manual-review` (PR #63, open, not merged).
 **Awaiting Project Lead review and acceptance.** This report is the evidence
 for #42 (P7.8); it is not an acceptance decision.
 
@@ -43,16 +43,16 @@ New Phase 7 test files (collected tests):
 
 | File | Tests | Covers |
 |---|---|---|
-| `tests/test_api_filters.py` | 30 | Filters, combinations, invalid values, Type A filter |
+| `tests/test_api_filters.py` | 33 | Filters, combinations, invalid values, repeated filters, Type A filter |
 | `tests/test_export.py` | 21 | CSV rows/columns, BOM, "Cavab gözlənilir", formula injection incl. leading whitespace/control/format characters |
 | `tests/test_manual_review.py` | 44 | Service rules, stale and repeat submissions, schema v2 triggers and migration, guard, watermark |
 | `tests/test_api_review_actions.py` | 26 | Write routes, Origin/header/content-type protection, error codes, no CORS |
-| `tests/test_ui_dashboard.py` | 4 | Status counts, filters, CSV button (UI → API → SQLite) |
+| `tests/test_ui_dashboard.py` | 7 | Status counts, filters, CSV built only on click, detail picker follows filters (UI → API → SQLite) |
 | `tests/test_ui_inbox.py` | 2 | Inbox filters and plain-text detail |
 | `tests/test_ui_review_actions.py` | 10 | Queue types, confirm box, approve/correct/match/resolve, stale page, item resolved elsewhere, stable picker, API errors |
 | `tests/test_phase7_e2e.py` | 2 | Full run below; replay after manual review |
 | `tests/test_api_threads.py` | 2 | Request connection works across worker threads (manual QA bug 1) |
-| **Total** | **141** | |
+| **Total** | **147** | |
 
 The service tests were mutation-checked during #40: five deliberate faults
 were put into `app/agent/manual_review.py` one at a time and each made at
@@ -109,9 +109,31 @@ prompt-injection line. Checked by hand with `curl` and the browser:
    message, and the picker value is always set on the server so the label
    matches the form. Tests in `tests/test_ui_review_actions.py`.
 
-**Not changed (minor, for the team):** on Təşkilatlar the "Cavabın
-təfərrüatları" picker does not follow the table search; repeated query
-parameters (`?state=A&state=B`) use the last value (FastAPI default).
+**Follow-up nits, now fixed:** on Təşkilatlar the "Cavabın təfərrüatları"
+picker now follows the table search and filters; a repeated query parameter
+(`?state=A&state=B`) on `/responses` and `/emails` is refused with
+`422 INVALID_FILTER` instead of silently using the last value.
+
+## 3b. Performance
+
+Measured on a fictional 500-organization database (997 emails) with the live
+API and Streamlit. Before, the current-response list ran several queries per
+organization (N+1); it now loads responses, versions with their source email,
+and representatives in three batched queries. The CSV "last email date" is one
+window query instead of one per organization. The CSV is built only when the
+button is clicked, not on every page rerun.
+
+| Path | Queries before → after | Time before → after |
+|---|---|---|
+| `GET /responses` | 4940 → 5 | 254 ms → 21 ms |
+| `GET /responses/export.csv` | 5441 → 6 | 278 ms → 19 ms |
+| `GET /responses?needs_review=true` | 776 → 5 | — |
+| Təşkilatlar page rerun (UI) | — | 1067 ms → 129 ms |
+
+Same output: the JSON of every read endpoint and the CSV were saved before the
+change and compared after it — byte-for-byte identical. `/review-queue` and
+`/emails?reason=` were left as they are: they scale with pending emails only
+(~60 queries, ~7 ms on this database).
 
 ## 4. Known limits
 
@@ -128,7 +150,7 @@ parameters (`?state=A&state=B`) use the last value (FastAPI default).
 
 | Check | Result |
 |---|---|
-| Full pytest suite | **992 passed, 9 skipped** after the manual-QA fixes (2026-12-04, Windows, Python 3.13); 986 before them. The 9 skips are the live OpenAI tests |
+| Full pytest suite | **998 passed, 9 skipped** after the performance commit (2026-12-04, Windows, Python 3.13); 992 after the manual-QA fixes, 986 before them. The 9 skips are the live OpenAI tests |
 | `pip check` | `uv pip check`: all 69 installed packages compatible |
 | `git diff --check` | Clean |
 | Live OpenAI tests | Skipped (`RUN_LIVE_OPENAI_TESTS` not enabled, no credentials) |
@@ -137,4 +159,4 @@ parameters (`?state=A&state=B`) use the last value (FastAPI default).
 
 Commits on the branch (oldest first): `c4e354e` #36, `fc20db2` #40 service,
 `3991ada` + `6d637d1` #40 API, `737d363` #37, `d4e6a00` #38, `e6a211e`
-#39/#41, `665ab6d` #42, `3b39b07` dependency pin, then the manual-QA fix commit.
+#39/#41, `665ab6d` #42, `3b39b07` dependency pin, `b6a8fb6` manual-QA fixes, then the performance commit.

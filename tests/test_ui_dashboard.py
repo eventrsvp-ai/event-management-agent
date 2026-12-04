@@ -3,9 +3,10 @@
 UI -> API -> SQLite, all in-process with a temporary database (see test_ui_processing).
 """
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
-from app.ui import labels
+from app.ui import api_client, labels
 from tests.test_ui_processing import (MAIN, _assert_no_raw_codes, _process_demo_emails,  # noqa: F401
                                       processed, ui_via_api)
 
@@ -66,3 +67,34 @@ def test_csv_download_button_offers_the_api_export(processed):
     buttons = at.get("download_button")
     assert len(buttons) == 1
     assert "CSV" in buttons[0].proto.label
+
+
+def test_csv_is_built_only_on_click_not_on_every_rerun(processed, monkeypatch):
+    calls = []
+    original = api_client.get_bytes
+    monkeypatch.setattr(api_client, "get_bytes", lambda path, client=None: calls.append(path) or original(path))
+    at = _org_page()
+    at.text_input[0].set_value("northwind").run()                    # reruns the page
+    assert calls == []                                               # nothing exported yet
+    data = api_client.export_responses_csv_bytes()                   # what the click runs
+    assert calls == ["/api/v1/responses/export.csv"]
+    assert data.startswith(b"\xef\xbb\xbf") and b"ORG-007" in data
+
+
+def test_csv_click_failure_raises_the_azerbaijani_message(monkeypatch):
+    monkeypatch.setattr(api_client, "get_bytes",
+                        lambda path, client=None: api_client.ApiResult(ok=False, error="API vaxtında cavab vermədi."))
+    with pytest.raises(api_client.ExportError, match="CSV faylı hazırlanmadı: API vaxtında"):
+        api_client.export_responses_csv_bytes()
+
+
+def test_detail_picker_follows_the_table_filters(processed):
+    at = _org_page()
+    detail = next(b for b in at.selectbox if b.label == "Təşkilat")
+    assert len(detail.options) == 7
+    at.text_input[0].set_value("northwind").run()
+    detail = next(b for b in at.selectbox if b.label == "Təşkilat")
+    assert [o.split(" · ")[0] for o in detail.options] == ["ORG-002"]
+    at.text_input[0].set_value("no such organization").run()
+    assert not [b for b in at.selectbox if b.label == "Təşkilat"]
+    assert any("Filtrlərə uyğun cavab yoxdur" in i.value for i in at.info)

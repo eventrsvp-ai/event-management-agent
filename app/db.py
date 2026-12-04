@@ -1184,20 +1184,96 @@ def get_response_history(conn: sqlite3.Connection, organization_id: str) -> list
     return [_version_dict(conn, row) for row in rows]
 
 
-def _response_sender_email(conn: sqlite3.Connection, response_id: int,
-                           version_row: sqlite3.Row) -> str | None:
-    email_id = version_row["source_email_id"]
-    if email_id is None:  # manual version: sender of the latest AI version's email
-        latest = conn.execute(
-            "SELECT source_email_id FROM response_versions WHERE response_id = ? "
-            "AND source_email_id IS NOT NULL AND version_number <= ? "
-            "ORDER BY version_number DESC LIMIT 1",
-            (response_id, version_row["version_number"])).fetchone()
-        email_id = latest[0] if latest is not None else None
-    if email_id is None:
-        return None
-    return conn.execute(
-        "SELECT sender_email_normalized FROM emails WHERE id = ?", (email_id,)).fetchone()[0]
+_ID_CHUNK = 500   # stay well below SQLite's bound-parameter limit
+
+
+def _chunks(values: list[Any]) -> Iterator[list[Any]]:
+    for i in range(0, len(values), _ID_CHUNK):
+        yield values[i:i + _ID_CHUNK]
+
+
+def _current_responses(conn: sqlite3.Connection,
+                       organization_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """Build current responses with a fixed number of queries (not ~10 per organization).
+
+    ``organization_ids=None`` means every organization with a current response.
+    Result is ordered by organization ID; organizations without one are skipped.
+    """
+    base = ("SELECT r.*, o.invited_contact_email FROM responses r "
+            "JOIN organizations o ON o.organization_id = r.organization_id "
+            "WHERE r.current_version_id IS NOT NULL")
+    if organization_ids is None:
+        responses = conn.execute(base + " ORDER BY r.organization_id").fetchall()
+    else:
+        responses = []
+        for chunk in _chunks(sorted(set(organization_ids))):
+            responses += conn.execute(
+                base + f" AND r.organization_id IN ({', '.join('?' for _ in chunk)})", chunk).fetchall()
+        responses.sort(key=lambda row: row["organization_id"])
+    if not responses:
+        return []
+
+    versions: dict[int, list[sqlite3.Row]] = {}
+    for chunk in _chunks([row["id"] for row in responses]):
+        for row in conn.execute(
+                "SELECT v.*, e.provider_message_id AS source_pid, e.sender_email_normalized AS source_sender "
+                "FROM response_versions v LEFT JOIN emails e ON e.id = v.source_email_id "
+                f"WHERE v.response_id IN ({', '.join('?' for _ in chunk)}) "
+                "ORDER BY v.response_id, v.version_number", chunk):
+            versions.setdefault(row["response_id"], []).append(row)
+
+    representatives: dict[int, list[dict[str, Any]]] = {}
+    for chunk in _chunks([row["current_version_id"] for row in responses]):
+        for r in conn.execute(
+                "SELECT response_version_id, first_name, last_name, position, email_normalized, "
+                "missing_fields FROM representatives "
+                f"WHERE response_version_id IN ({', '.join('?' for _ in chunk)}) "
+                "ORDER BY response_version_id, order_index", chunk):
+            representatives.setdefault(r["response_version_id"], []).append(
+                {"first_name": r["first_name"], "last_name": r["last_name"], "position": r["position"],
+                 "email": r["email_normalized"], "missing_fields": json.loads(r["missing_fields"])})
+
+    result = []
+    for response in responses:
+        history = versions.get(response["id"], [])
+        current = next(v for v in history if v["id"] == response["current_version_id"])
+        # Manual version: the sender of the latest AI version's email up to the current one.
+        sender = current["source_sender"]
+        if current["source_email_id"] is None:
+            sender = next((v["source_sender"] for v in reversed(history)
+                           if v["source_email_id"] is not None
+                           and v["version_number"] <= current["version_number"]), None)
+        result.append({
+            "organization_id": response["organization_id"],
+            "response_id": response["id"],
+            "version_id": current["id"],
+            "version_number": current["version_number"],
+            "source": current["source"],
+            "source_provider_message_id": current["source_pid"],
+            "response_type": current["response_type"],
+            "status": current["status"],
+            "contact_email": response["invited_contact_email"],
+            "response_sender_email": sender,
+            "attending_count_stated": current["attending_count_stated"],
+            "rejection_reason": current["rejection_reason"],
+            "contact_details": json.loads(current["contact_details"]),
+            "evidence": json.loads(current["evidence"]),
+            "representatives": representatives.get(current["id"], []),
+            "missing_fields": json.loads(current["missing_fields"]),
+            "needs_manual_review": bool(response["needs_manual_review"]),
+            "review_reasons": json.loads(response["review_reasons"]),
+            "version_needs_manual_review": bool(current["needs_manual_review"]),
+            "version_review_reasons": json.loads(current["review_reasons"]),
+            "previous_versions": [
+                {"version_number": v["version_number"], "status": v["status"],
+                 "source_provider_message_id": v["source_pid"],
+                 "needs_manual_review": bool(v["needs_manual_review"]),
+                 "review_reasons": json.loads(v["review_reasons"])}
+                for v in history if v["version_number"] < current["version_number"]
+            ],
+            "updated_at": response["updated_at"],
+        })
+    return result
 
 
 def get_current_response(conn: sqlite3.Connection, organization_id: str) -> dict[str, Any] | None:
@@ -1209,59 +1285,13 @@ def get_current_response(conn: sqlite3.Connection, organization_id: str) -> dict
     ``contact_email`` is the canonical invited contact address;
     ``response_sender_email`` is who actually sent the source email.
     """
-    response = conn.execute(
-        "SELECT r.*, o.invited_contact_email FROM responses r "
-        "JOIN organizations o ON o.organization_id = r.organization_id "
-        "WHERE r.organization_id = ?", (organization_id,)).fetchone()
-    if response is None or response["current_version_id"] is None:
-        return None
-    version_row = conn.execute(
-        "SELECT * FROM response_versions WHERE id = ?", (response["current_version_id"],)).fetchone()
-    version = _version_dict(conn, version_row)
-    history = get_response_history(conn, organization_id)
-    return {
-        "organization_id": organization_id,
-        "response_id": response["id"],
-        "version_id": version["version_id"],
-        "version_number": version["version_number"],
-        "source": version["source"],
-        "source_provider_message_id": version["source_provider_message_id"],
-        "response_type": version["response_type"],
-        "status": version["status"],
-        "contact_email": response["invited_contact_email"],
-        "response_sender_email": _response_sender_email(conn, response["id"], version_row),
-        "attending_count_stated": version["attending_count_stated"],
-        "rejection_reason": version["rejection_reason"],
-        "contact_details": version["contact_details"],
-        "evidence": version["evidence"],
-        "representatives": version["representatives"],
-        "missing_fields": version["missing_fields"],
-        "needs_manual_review": bool(response["needs_manual_review"]),
-        "review_reasons": json.loads(response["review_reasons"]),
-        "version_needs_manual_review": version["needs_manual_review"],
-        "version_review_reasons": version["review_reasons"],
-        "previous_versions": [
-            {"version_number": v["version_number"], "status": v["status"],
-             "source_provider_message_id": v["source_provider_message_id"],
-             "needs_manual_review": v["needs_manual_review"], "review_reasons": v["review_reasons"]}
-            for v in history if v["version_number"] < version["version_number"]
-        ],
-        "updated_at": response["updated_at"],
-    }
+    found = _current_responses(conn, [organization_id])
+    return found[0] if found else None
 
 
 def list_current_responses(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """List the current response for every organization that has one."""
-    rows = conn.execute(
-        "SELECT organization_id FROM responses "
-        "WHERE current_version_id IS NOT NULL ORDER BY organization_id"
-    ).fetchall()
-    responses = []
-    for row in rows:
-        response = get_current_response(conn, row["organization_id"])
-        if response is not None:
-            responses.append(response)
-    return responses
+    return _current_responses(conn)
 
 
 def search_current_responses(conn: sqlite3.Connection, *, query: str | None = None,
@@ -1290,11 +1320,5 @@ def search_current_responses(conn: sqlite3.Connection, *, query: str | None = No
         "JOIN organizations o ON o.organization_id = r.organization_id "
         "JOIN response_versions v ON v.id = r.current_version_id "
         f"WHERE {' AND '.join(conditions)} ORDER BY r.organization_id", params).fetchall()
-    responses = []
-    for row in rows:
-        if not _text_matches(query, row["organization_id"], row["organization_name"]):
-            continue
-        response = get_current_response(conn, row["organization_id"])
-        if response is not None:
-            responses.append(response)
-    return responses
+    return _current_responses(conn, [row["organization_id"] for row in rows
+                                     if _text_matches(query, row["organization_id"], row["organization_name"])])

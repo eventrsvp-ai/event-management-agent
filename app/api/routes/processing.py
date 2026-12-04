@@ -2,7 +2,7 @@
 
 import sqlite3
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
 from app import db, export
@@ -61,6 +61,14 @@ def _choice(value: str | None, allowed: tuple[str, ...], name: str) -> str | Non
     return value
 
 
+def _single_filters(request: Request) -> None:
+    """A repeated filter (``?state=A&state=B``) is a client error, not "the last one wins"."""
+    repeated = sorted({key for key, _ in request.query_params.multi_items()
+                       if len(request.query_params.getlist(key)) > 1})
+    if repeated:
+        raise _invalid_filter(f"«{repeated[0]}» filtri yalnız bir dəfə göstərilə bilər.")
+
+
 def _flag(value: str | None, name: str) -> bool | None:
     if value is None or value == "":
         return None
@@ -76,6 +84,7 @@ def _flag(value: str | None, name: str) -> bool | None:
     "/responses",
     response_model=ResponseList,
     responses=_FILTER_ERRORS,
+    dependencies=[Depends(_single_filters)],
     summary="Cari cavablar",
     description="Cavabı olan təşkilatlar üçün cari cavab versiyasını və emal bayraqlarını qaytarır. "
                 "Filtrlər: `q` (təşkilat ID-si və ya adı), `status`, `needs_review` "
@@ -158,6 +167,7 @@ def get_response(
     "/emails",
     response_model=StoredEmailList,
     responses=_FILTER_ERRORS,
+    dependencies=[Depends(_single_filters)],
     summary="Emal edilmiş məktublar",
     description="Bazadakı məktubları emal vəziyyəti ilə qaytarır; siyahıda məktubun mətni yoxdur. "
                 "Filtrlər: `q` (göndərən, mövzu, məktub ID-si), `state`, `matched`, "

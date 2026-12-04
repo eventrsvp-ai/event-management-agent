@@ -135,6 +135,22 @@ def export_responses_csv() -> ApiResult:
     return get_bytes("/api/v1/responses/export.csv")
 
 
+class ExportError(RuntimeError):
+    """The CSV could not be fetched when the download button was clicked."""
+
+
+def export_responses_csv_bytes() -> bytes:
+    """CSV bytes for ``st.download_button(data=<callable>)``: runs only on click.
+
+    A callable cannot show Streamlit messages, so a failure raises with the
+    Azerbaijani API message instead of returning a misleading file.
+    """
+    result = export_responses_csv()
+    if not result.ok:
+        raise ExportError("CSV faylı hazırlanmadı: " + (result.error or ""))
+    return result.data
+
+
 # ---------------------------------------------------------------- manual review (P7.6/P7.7)
 
 WRITE_HEADERS = {"X-Event-Agent-Request": "1"}  # required by the API's write protection

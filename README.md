@@ -244,7 +244,7 @@ for exact commands and limits.
 | Fayl | Nə yoxlanılır | Say |
 |------|---------------|-----|
 | Phase 5 | Pipeline, matching, update rules, state transitions, retry, API/UI read models, CLI, E2E fixtures, security | 821 passed; 9 live OpenAI tests skipped |
-| Phase 7 | Filtrlər, CSV export, manual review servisi və API, yazma qorunması, UI formaları, E2E (`tests/test_phase7_e2e.py`) | 141 yeni test; tam suite 992 passed, 9 skipped — [Phase 7 hesabatı](docs/PHASE_7_REPORT.md) |
+| Phase 7 | Filtrlər, CSV export, manual review servisi və API, yazma qorunması, UI formaları, E2E (`tests/test_phase7_e2e.py`) | 147 yeni test; tam suite 998 passed, 9 skipped — [Phase 7 hesabatı](docs/PHASE_7_REPORT.md) |
 | Live OpenAI | `tests/test_analyzer.py`-də canlı smoke testlər | Yalnız ayrıca aktivləşdirilərsə; uğurlu real sorğu olmadan live yoxlama sayılmır |
 
 Standart yoxlamada `RUN_LIVE_OPENAI_TESTS=0` saxlayın. Test nəticəsini

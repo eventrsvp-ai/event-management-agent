@@ -192,7 +192,9 @@ bayraqları, `contact_email` (dəvət ünvanı) və `response_sender_email`
 | `needs_review` | `true` / `false` | Ümumi əl ilə yoxlama bayrağı |
 | `version_review` | `true` / `false` | Cari versiyanın öz səbəbləri var (A növü) |
 
-Səhv dəyər `422 INVALID_FILTER` qaytarır, məsələn `?status=MAYBE`.
+Səhv dəyər `422 INVALID_FILTER` qaytarır, məsələn `?status=MAYBE`. Eyni filtr iki
+dəfə verilsə (`?status=CONFIRMED&status=REJECTED`) də `422 INVALID_FILTER` qaytarılır —
+sonuncu dəyər səssizcə götürülmür.
 
 ### GET `/api/v1/responses/export.csv`
 
@@ -241,7 +243,7 @@ qaytarır. Siyahıda məktubun `body` sahəsi yoxdur.
 məktub ID-si, ≤ 200 simvol), `state` (emal vəziyyəti, məsələn
 `NEEDS_REVIEW`), `matched` (`true` / `false` — təşkilata bağlanıb ya yox),
 `reason` (gözləyən yoxlama səbəbi, məsələn `ORGANIZATION_NOT_MATCHED`).
-Səhv dəyər `422 INVALID_FILTER` qaytarır.
+Səhv dəyər və ya təkrarlanan filtr `422 INVALID_FILTER` qaytarır.
 
 ### GET `/api/v1/emails/{email_id}`
 
