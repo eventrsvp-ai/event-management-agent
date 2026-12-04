@@ -9,7 +9,7 @@
 - Phase 6 code is implemented and mock-verified in PR #60.
 - Recorded Phase 6 regression: 850 passed, 9 skipped; 28 targeted Google tests passed.
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
-- PR #60 is open as Draft and targets `main`. The current compare reports 10 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
+- PR #60 is open as Draft and targets `main`. The current compare reports 12 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
 - Live Google access has not been tested. No credentials, Drive Folder ID, or Spreadsheet ID are registered.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
 
@@ -20,7 +20,7 @@
 - [ ] Confirm the resulting PR diff contains only intended Phase 6 changes.
 - [ ] Confirm `.gitignore` ignores `/secrets/`; keep the service-account JSON outside the repository where possible.
 - [ ] Run a secret scan against tracked files and Git history. Never print or commit credentials.
-- [ ] Run the complete regression suite and targeted Google tests on the rebased head.
+- [ ] Run the complete regression suite and targeted Google tests on the rebased head; confirm the new GitHub Actions workflow reports success.
 - [ ] Run `pip check` and `git diff --check`.
 - [ ] Update the PR description and report with the fresh commit SHA and actual test output.
 
