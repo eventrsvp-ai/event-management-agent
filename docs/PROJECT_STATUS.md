@@ -1,8 +1,8 @@
 # Project Status — Event Management Agent
 
-**Single source of truth for execution status.** This snapshot was prepared for
-P5.18 on 2026-12-03. It distinguishes implementation evidence from formal
-Project Lead acceptance.
+**Single source of truth for execution status.** Updated 2026-12-04 after the
+Project Lead's formal Phase 5 acceptance. It distinguishes implementation
+evidence, integration status, and remaining live verification.
 
 ## Current snapshot
 
@@ -10,9 +10,9 @@ Project Lead acceptance.
 |------|-----------------|
 | Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 work is isolated in `codex/p5-acceptance`. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
-| Phase 5 acceptance | P5.18 technical verification and documentation are complete. Formal Phase 5 acceptance remains with the Project Lead; Issue #25 is open. |
-| Phase 6 | Google Drive/Sheets synchronization is authorized and underway after the P5.18 technical report. |
-| Phase 7 | Full dashboard search/filtering and manual approve/correct/match actions are not implemented. The current review queue is read-only. |
+| Phase 5 acceptance | **Accepted by the Project Lead on 2026-12-04.** P5.18 technical verification is complete; live OpenAI behavior/model accuracy remains unverified. Issue #25 is closed after the acceptance PR merge. |
+| Phase 6 | Implementation is in PR #60. Offline tests pass (850 passed, 9 skipped); real Google connection/sync is **not verified** and remains an acceptance blocker. |
+| Phase 7 | Design approved in PR #61; implementation Issues #35–#42 assigned to YunisSadig. Coding starts only after Phase 6 is accepted and merged. Current review queue remains read-only. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -76,14 +76,15 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 ## Roadmap and dependencies
 
-1. Complete P5.18 documentation and technical verification; prepare the Phase
-   5 acceptance report. Issue #25 must remain open until the Project Lead
-   makes the formal acceptance decision.
-2. Phase 6: implement and test Google Drive/Sheets synchronization with SQLite
-   as source of truth, mocked service tests, safe upsert by organization ID,
-   and no deletion/overwrite outside the approved sync contract.
-3. Phase 7: prepare the manual-review design and implementation plan for
-   Project Lead approval. Do not begin Phase 7 implementation before approval.
+1. **Phase 5 accepted on 2026-12-04.** PR #59 integrated the P5.18 report and
+   formal acceptance record; live OpenAI behavior/model accuracy remains a
+   separately stated limitation, not a verified capability.
+2. **Phase 6:** PR #60 contains the implementation and offline verification.
+   It must be integrated onto the current `main`, then pass a real read-only
+   Google preflight and a controlled, explicitly confirmed sync before Phase 6
+   can be accepted. No credentials or external resource IDs belong in Git.
+3. **Phase 7:** design is approved in PR #61. YunisSadig owns Issues #35–#42
+   end-to-end. Implementation starts only after Phase 6 is accepted and merged.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -103,6 +104,7 @@ completion percentage. Do not infer project completion from closed issues.
 
 ## Acceptance boundary
 
-P5.18 may recommend technical acceptance only after its fresh checks pass and
-the documents match the implementation. The Project Lead alone decides
-formal Phase 5 acceptance and whether Issue #25 is closed.
+**Formal Phase 5 acceptance was granted by the Project Lead on 2026-12-04.**
+The accepted scope is the implemented Phase 5 workflow plus the P5.18 offline
+verification record. This does not claim live OpenAI model accuracy, Google
+integration, production readiness, or authentication.
