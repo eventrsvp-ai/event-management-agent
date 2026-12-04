@@ -245,7 +245,7 @@ Creating organizations from email content; editing or deleting versions, emails,
 | P7-4 | No reviewer identity or note in the unauthenticated MVP | approved |
 | P7-5 | Write protection: loopback + TrustedHost + **Origin validation + required custom header**, CORS disabled, JSON-only (§10.1) | **approved** |
 | P7-6 | Approve: judgment reasons cleared, data-derived recomputed | **approved** |
-| P7-7 | "Cavab gözlənilir" display label + CSV export with formula protection (§11) | intent approved; formula rule **revised** |
+| P7-7 | "Cavab gözlənilir" display label + CSV export with formula protection (§11) | **approved** |
 | P7-8 | **Schema v2:** one append-only `manual_resolutions` table for the `APPLIED` link (§7.2) | **approved** |
 | P7-9 | Type A defined by non-empty current-version reasons, not by the aggregated flag (§3) | **approved** |
 
