@@ -7,7 +7,8 @@ Initializes the existing SQLite schema (``db.init_db``) and imports the seven
 demo organizations (``db.import_organizations``). Safe to run repeatedly.
 
 It never ingests or processes the ten demo emails and never creates responses,
-response versions or processing results — that is Phase 5.
+response versions or processing results. The separate Phase 5 processing CLI
+is ``python -m app.process_demo``.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def main() -> int:
     print(f"Verilənlər bazası: {result.database_path}")
     print(f"Təşkilatlar: {result.inserted} əlavə edildi, {result.unchanged} dəyişməz qaldı "
           f"(cəmi {result.organizations_total}).")
-    print("Demo məktublar bazaya yazılmayıb və emal edilməyib (Phase 5).")
+    print("Demo məktublar bazaya yazılmayıb və emal edilməyib; ayrıca Phase 5 CLI mövcuddur.")
     return 0
 
 

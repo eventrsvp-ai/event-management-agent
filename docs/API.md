@@ -29,11 +29,11 @@ Arxitektura: [ARCHITECTURE.md](ARCHITECTURE.md) §1a, §9b.
 - Host yoxlaması yalnız `127.0.0.1` və `localhost` dəyərlərinə icazə verir; digər `Host` başlıqları rədd edilir.
 - **Autentifikasiya yoxdur** (Login / Sign Up həyata keçirilməyib). Lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
 - **Təşkilatlar** `python -m app.bootstrap` ilə `data/demo/organizations.csv`-dən SQLite-a idxal olunur; təşkilat endpoint-ləri bazadan oxuyur.
-- **10 demo məktub** `data/demo/emails.json`-da JSON fixture olaraq qalır. Emal yalnız CLI ilə başladılır; API emal etmir. Demo siyahısındakı `processed` ən azı bir demo məktub üçün avtomatik `STATE_CHANGE` qeydlərindən əlavə emal addımının bazada olduğunu bildirir.
+- **10 demo məktub** `data/demo/emails.json`-da mənbə fixture-larıdır. Emal yalnız `python -m app.process_demo` CLI-si ilə başladılır; API emal başlatmır. Demo siyahısındakı `processed` demo məktublarından biri üçün avtomatik `STATE_CHANGE` qeydlərindən başqa emal jurnalı addımının bazada olduğunu göstərir.
 - Emal nəticələri, saxlanmış məktublar və baxış növbəsi yalnız oxuma endpoint-ləri ilə göstərilir.
 - **`data/demo/expected_results.json` yalnız testlər üçündür** və heç bir endpoint tərəfindən qaytarılmır.
 - **`POST /api/v1/analyze`** göndərilən bir məktubu analiz edir və **nəticəni saxlamır**.
-- **Real OpenAI inteqrasiyası yoxlanılmayıb** (layihənin açarı yoxdur).
+- **Real OpenAI inteqrasiyası yoxlanılmayıb**: mock və fixture testləri real API uyğunluğunu və model dəqiqliyini sübut etmir. Live nəticə yalnız uğurlu real sorğu qeydə alındıqda bildirilə bilər.
 - **Swagger UI (`/docs`) və ReDoc (`/redoc`)** fayllarını CDN-dən yükləyir — **internet tələb olunur**; `/openapi.json` internetsiz də işləyir.
 
 ## Ümumi qaydalar
@@ -220,9 +220,10 @@ göstərilmir. Bu endpoint baxış vəziyyətini dəyişmir.
 ### POST `/api/v1/analyze`
 
 Göndərilən məktubu mövcud AI Email Analyzer (`app.analyzer.analyze_email`)
-ilə analiz edir və **yalnız təklif** qaytarır. Təşkilat uyğunlaşdırılmır,
-dublikat yoxlanılmır, bazaya heç nə yazılmır, emal statusu dəyişmir, versiya
-yaradılmır, düzəliş / əlavə məlumat qaydaları tətbiq edilmir (Phase 5).
+ilə analiz edir və **yalnız təklif** qaytarır. Bu endpoint Phase 5 emal
+pipeline-ını çağırmır: təşkilat uyğunlaşdırılmır, dublikat yoxlanılmır, bazaya
+heç nə yazılmır, emal statusu dəyişmir və cavab versiyası yaradılmır. Saxlanılan
+məktubların emalı ayrıca CLI axınındadır.
 
 **Sorğu (`AnalyzeRequest`):**
 
@@ -269,7 +270,7 @@ Qeydlər:
 
 - Giriş konfiqurasiyadan **əvvəl** yoxlanılır: boş mətn, çox uzun mətn və ya çox böyük kontekst OpenAI açarı olsa da, olmasa da `400` (`EMPTY_INPUT` / `INPUT_TOO_LONG` / `CONTEXT_TOO_LARGE`) qaytarır və OpenAI-yə sorğu göndərilmir. Düzgün giriş üçün açar yoxdursa — `503 CONFIGURATION_MISSING`.
 - Analizatorun texniki `error_detail` sahəsi API cavabında qaytarılmır.
-- OpenAI açarı olmadan bu endpoint real analiz etmir. Real API ilə uyğunluq və modelin dəqiqliyi hələ yoxlanılmayıb (PROJECT_STATUS, M2).
+- Konfiqurasiyada açar və model yoxdursa endpoint `CONFIGURATION_MISSING` qaytarır. P5.18 canlı yoxlaması ayrıca qeydə alınmayınca real API uyğunluğu və model dəqiqliyi təsdiqlənmiş sayılmır.
 
 ## Nümunə sorğular (PowerShell)
 

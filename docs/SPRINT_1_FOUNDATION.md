@@ -1,7 +1,11 @@
 # Sprint 1 — MVP təməli (Backend API + Frontend Home Page)
 
-Son yenilənmə: 2026-11-27. Qərar: [DECISIONS.md](DECISIONS.md) D12.
-Status: **həyata keçirilib və yoxlanılıb (lokal); layihə sahibinin baxışını gözləyir.**
+Orijinal yenilənmə: 2026-11-27. 2026-12-03 tarixində P5.18 çərçivəsində
+yoxlanılıb. Qərar: [DECISIONS.md](DECISIONS.md) D12.
+Bu sənəd Sprint 1 təməlinin həmin tarixdəki əhatəsini və yoxlama nəticələrini
+tarixi qeyd kimi saxlayır. Sonrakı Phase 5 işi API-yə emal oxu modelləri və
+Streamlit-ə “Emal vəziyyəti” və “Yoxlama növbəsi” səhifələrini əlavə etdi.
+Bu sənəd özü ayrıca cari qəbul statusunu müəyyən etmir.
 
 ## 1. Stakeholder tələbləri
 

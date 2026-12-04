@@ -1,8 +1,9 @@
 # Architecture — Event Management Agent
 
-Phase 0 document, approved 2026-11-25; updated with the approved Phase 3
-(D10) and Phase 4 (D11) decisions and the Sprint 1 API/frontend foundation
-(D12). Phase 5 workflow design proposal (P5.1, pending Project Lead approval):
+Approved foundation: 2026-11-25. Updated for Phase 3 (D10), Phase 4 (D11),
+Sprint 1 (D12), and the Phase 5 workflow approved by the Project Lead on
+2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete and Phase 5 was formally accepted
+by the Project Lead on 2026-12-04:
 [PHASE_5_WORKFLOW_DESIGN.md](PHASE_5_WORKFLOW_DESIGN.md). Implementation status:
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -42,25 +43,29 @@ rules below, writes to the database.
 
 | # | Concern | Responsibility | Module | Status |
 |---|---------|----------------|--------|--------|
-| 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented (Phase 4, awaiting acceptance; not live-verified) |
-| 2 | Backend API | HTTP access for the UI and clients; never silently applies business updates | `app/api/` | Implemented (Sprint 1 foundation) |
-| 3 | Email processing workflow | Ingestion, duplicates, §5.4 validation, matching, update rules | `app/agent/` package (proposed) | **Not implemented** (Phase 5) |
-| 4 | Database persistence | Schema, append-only history, data-access helpers | `app/db.py` | Implemented (Phase 3) |
-| 5 | Google Drive / Sheets sync | One current row per organization in a Sheet stored in a designated Drive folder | `app/sheets.py` (planned) | **Not implemented** (Phase 6) |
-| 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to the API only | `app/main.py`, `app/ui/` | Home page and navigation implemented; full dashboard and manual review are Phase 7 |
+| 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented; real OpenAI behavior and accuracy not verified |
+| 2 | Backend API | UI/client reads and one-email proposal analysis; no workflow trigger | `app/api/` | Implemented; processing results and review queue are read-only |
+| 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented in Phase 5; P5.18 and owner acceptance pending |
+| 4 | Database persistence | Six STRICT tables, append-only history, access helpers | `app/db.py` | Implemented; schema version 1 |
+| 5 | Google Drive / Sheets sync | One current row per organization in designated Drive Sheet | Phase 6 (not yet implemented) | **Not implemented** |
+| 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to API only | `app/main.py`, `app/ui/` | Six pages, including processing status and read-only review queue; manual actions/search filters are Phase 7 |
 
 The current runtime shape:
 
 ```
-Browser ─► Streamlit (app/main.py, app/ui/, 127.0.0.1:8501)
-                │  HTTP (httpx, API_BASE_URL) — server-side, no browser CORS
+Browser ─► Streamlit (six pages, 127.0.0.1:8501)
+                │ HTTPX / API_BASE_URL
                 ▼
-           FastAPI (app/api/, 127.0.0.1:8000, /api/v1, /docs, /redoc)
-             │                 │                         │
-             ▼                 ▼                         ▼
-     app/db.py (SQLite)   data/demo/emails.json   app/analyzer.py ─► OpenAI
-     organizations only   synthetic source         proposal only, no DB writes
-                          emails (read-only)
+           FastAPI (read APIs + POST /analyze proposal, 127.0.0.1:8000)
+             │                  │                       │
+             ▼                  ▼                       ▼
+       SQLite reads       demo source JSON       analyzer proposal ─► OpenAI
+       and history        (read-only API)         (no DB writes)
+
+CLI: app.process_demo ─► app.agent pipeline ─► app.analyzer
+                         │                         │
+                         ▼                         └── OpenAI request outside DB write transaction
+                    SQLite source of truth
 ```
 
 Gmail (Phase 9) and Google Sheets in Drive (Phase 6) are **not implemented**;
@@ -68,27 +73,33 @@ the Google Sheet in a designated Drive folder remains the intended output.
 
 ## 2. Email processing workflow
 
-1. **Ingest** — read the email and its metadata. Same `source` +
-   `provider_message_id` already stored → log `duplicate_email`, stop.
+1. **Validate and ingest** — validate `IncomingEmail`; same `source` +
+   `provider_message_id` already stored → log `DUPLICATE_MESSAGE_ID` against
+   the existing row and stop.
 2. **Content duplicate check** (§4) — same fingerprint as a stored email →
-   store as a separate email record marked `duplicate_of`, log
-   `duplicate_content`, stop (no analysis, no response change).
-3. **Pre-check** — empty body → manual review.
-4. **Analyze** — send the newest reply text (inside delimiters, marked as
-   data) to OpenAI; receive JSON per §5. In tests this call is mocked.
-5. **Validate** (§5) — failure → email marked for manual review; no
-   response change.
-6. **Match organization and invitation** (§3) — not reliable → email marked
-   for manual review; no response change.
-7. **Apply update rules** (§6) in order of provider `received_at`.
-8. **Store** — new response version (if any), representatives, completeness
-   result and a processing-log entry.
-9. **Review** — flagged responses and unmatched emails appear in the
-   dashboard; a reviewer's decision creates a new version (`source = manual`).
-10. **Sync** — upsert the current state of each organization into Google
-    Sheets.
+   store a separate email row with `duplicate_of_email_id`, log
+   `DUPLICATE_CONTENT`, and stop without analysis or response change.
+3. **Pre-check** — an empty body is routed to `NEEDS_REVIEW`.
+4. **Candidate and context** (§2a) — choose at most one preliminary candidate
+   from sender/thread metadata; pass only that organization's current response
+   context to the analyzer.
+5. **Analyze** — call the Responses API with untrusted email text as data.
+   The request is outside a SQLite write transaction. Tests inject fake output.
+6. **Validate** (§5) — validate structure, allowed combinations, evidence and
+   supported values; invalid proposals do not change the response.
+7. **Final match** (§3) — validate organization identity and invitation
+   association after analysis; failure routes to review.
+8. **Apply updates** (§6) — resolve correction/additional-information rules,
+   chronology, stale state, completeness and conflicts.
+9. **Persist** — atomically save related match, response version, review state,
+   processing logs and terminal state. Response history remains append-only.
+10. **Read models** — API and Streamlit expose processing results and the
+    review queue read-only. Approval/correction/manual-match actions are Phase 7.
+11. **Demo execution** — `python -m app.process_demo` processes the ten
+    fixtures in `received_at` order. Google Sheets synchronization is Phase 6
+    and is not part of the current pipeline.
 
-### 2a. Candidate selection vs final matching (DECISIONS D13 — not implemented, Phase 5)
+### 2a. Candidate selection vs final matching (D13, implemented in Phase 5)
 
 The analyzer's optional current-response context (§9a, D11) must be chosen
 before step 4, while final matching (step 6) needs the analyzer's
@@ -520,12 +531,15 @@ project-owner authorization.
 | GET | `/api/v1/organizations`, `/{organization_id}` | `db.list_organizations`, `db.get_organization` | No |
 | GET | `/api/v1/demo/emails`, `/{provider_message_id}` | `data/demo/emails.json` (source fields only) | No; never ingests |
 | POST | `/api/v1/analyze` | `analyzer.analyze_email` | No; never opens the database |
+| GET | `/api/v1/responses`, `/api/v1/responses/{organization_id}` | Current response and immutable history | No |
+| GET | `/api/v1/emails`, `/api/v1/emails/{email_id}` | Stored email and safe processing metadata | No |
+| GET | `/api/v1/review-queue` | Read-only email, organization and failed-item queues | No |
 
 Rules:
 
-- The API never silently applies business updates. `/analyze` returns the
+- The API never triggers the processing workflow. `/analyze` returns one
   analyzer proposal only — no matching, duplicate detection, state changes,
-  response versions or merges (Phase 5).
+  response versions or merges. Full processing runs through the CLI.
 - `data/demo/expected_results.json` is a test oracle and is never exposed by
   the API or the UI.
 - Organization endpoints require a bootstrapped database
@@ -535,9 +549,9 @@ Rules:
 - No authentication and no CORS middleware: local development only. Before
   any exposure beyond `127.0.0.1`, authentication must be designed and approved.
 
-**Frontend** — Streamlit multipage app (`st.navigation`, top navigation that
-collapses into a menu on narrow screens): Ana səhifə, Təşkilatlar, Demo
-e-poçtlar, Sistem haqqında. Pages call the API through `app/ui/api_client.py`
+**Frontend** — Streamlit multipage app (`st.navigation`): Ana səhifə,
+Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında.
+The processing and review pages are read-only. Pages call the API through `app/ui/api_client.py`
 (HTTPX, `API_BASE_URL`); they never import `app.db` or `app.analyzer`. Theme,
 local binding (`127.0.0.1`) and minimal toolbar: `.streamlit/config.toml`.
 Shared UI components, page states (error / empty / data) and usage rules:
@@ -551,9 +565,9 @@ never creates responses or processing results.
 
 - **Demo / MVP:** 10 synthetic emails with explicit synthetic message IDs,
   thread IDs and timestamps; automated tests use mocked AI responses.
-- **Production:** uses the OpenAI API credentials provided for the project
-  (model name from `OPENAI_MODEL`). These are **not currently available**;
-  live AI integration is reported as verified only after a real run.
+- **Live AI verification:** depends on credentials configured in the execution
+  environment. No successful real request or model-accuracy result is implied
+  by mock/fixture tests; report live integration only after a real run.
 
 ## 11. Project structure
 
@@ -565,18 +579,19 @@ app/
   analyzer.py      OpenAI call + structural validation         (Phase 4)
   bootstrap.py     idempotent schema + organization import     (Sprint 1)
   api/             FastAPI app, dependencies, routes, schemas  (Sprint 1)
-  ui/              api_client, layout components, 4 pages     (Sprint 1)
-  agent/           processing workflow package                 (Phase 5 — planned)
+  ui/              API client, layout components, six pages   (Phase 5)
+  agent/            processing contracts and workflow modules  (Phase 5)
     __init__.py    public workflow entry point
     contracts.py, ingest.py, duplicates.py, states.py
     matching.py, context.py, validation.py, updates.py
     pipeline.py, review.py, reprocessing.py
-  process_demo.py  synthetic demo processing CLI               (Phase 5 — planned)
-  sheets.py        Google Sheets sync                           (Phase 6 — planned)
+  process_demo.py  synthetic demo processing CLI               (Phase 5)
+  # Google Sheets service is Phase 6 and not implemented yet.
 data/demo/         synthetic emails, organizations, expected results (Phase 2)
 .streamlit/        Streamlit theme and local server settings  (Sprint 1)
 tests/             pytest suites (offline)
 docs/              requirements, architecture, decisions, status, API
 ```
 
-The full dashboard and manual review workflow (Phase 7) extend `app/ui/`.
+Full dashboard search/filtering and manual approve/correct/match actions are
+Phase 7; the current review queue is read-only.
