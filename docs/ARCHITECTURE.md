@@ -2,8 +2,8 @@
 
 Approved foundation: 2026-11-25. Updated for Phase 3 (D10), Phase 4 (D11),
 Sprint 1 (D12), and the Phase 5 workflow approved by the Project Lead on
-2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete;
-formal Phase 5 acceptance remains with the Project Lead:
+2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete and
+Phase 5 was formally accepted by the Project Lead on 2026-12-04:
 [PHASE_5_WORKFLOW_DESIGN.md](PHASE_5_WORKFLOW_DESIGN.md). Implementation status:
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -45,7 +45,7 @@ rules below, writes to the database.
 |---|---------|----------------|--------|--------|
 | 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented; real OpenAI behavior and accuracy not verified |
 | 2 | Backend API | UI/client reads and one-email proposal analysis; no workflow trigger | `app/api/` | Implemented; processing results and review queue are read-only |
-| 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented; P5.18 technical report prepared; formal owner acceptance pending |
+| 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented in Phase 5; P5.18 verified and formally accepted |
 | 4 | Database persistence | Six STRICT tables, append-only history, access helpers | `app/db.py` | Implemented; schema version 1 |
 | 5 | Google Drive / Sheets sync | Service-account sync of current SQLite responses, upserted by organization ID | `app/sheets.py`, `app/sync_sheets.py` | Implemented and mock-tested; real Google connection not verified |
 | 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to API only | `app/main.py`, `app/ui/` | Six pages, including processing status and read-only review queue; manual actions/search filters are Phase 7 |
