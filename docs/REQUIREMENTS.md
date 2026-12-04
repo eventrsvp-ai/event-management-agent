@@ -40,7 +40,7 @@ Each invited organization is expected to send **two representatives**.
 | NFR-01 | All user-facing text is in Azerbaijani. Code identifiers, status/reason codes, prompts and schema are in English. |
 | NFR-02 | The analyzer understands Azerbaijani, English and Russian emails. Extracted names, positions and reasons are kept as written (not translated). |
 | NFR-03 | Email content is untrusted data. It cannot instruct the AI or trigger any action. |
-| NFR-04 | Secrets (OpenAI key, Google service-account file) live only in `.env` / the git-ignored `credentials/` folder; never committed, logged or shown in the UI. |
+| NFR-04 | Secrets (OpenAI key, Google service-account file) stay in local protected configuration/files; the service-account JSON is outside Git and referenced only by `GOOGLE_SERVICE_ACCOUNT_FILE`. Secrets are never committed, logged or shown in the UI. |
 | NFR-05 | Processing is idempotent: re-ingesting the same provider message ID creates no new records. |
 | NFR-06 | Simple, understandable code; only the approved stack; Python 3.13; dependency compatibility checked when each dependency is introduced. |
 | NFR-07 | Automated tests use mocked AI responses. Live AI behaviour is reported as verified only after a run with the project's real OpenAI credentials. |

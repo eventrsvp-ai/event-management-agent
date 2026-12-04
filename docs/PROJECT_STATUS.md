@@ -1,18 +1,18 @@
 # Project Status — Event Management Agent
 
-**Single source of truth for execution status.** Updated 2026-12-04 after the
-Project Lead's formal Phase 5 acceptance. It distinguishes implementation
-evidence, integration status, and remaining live verification.
+**Single source of truth for execution status.** Updated 2026-12-04 after
+Phase 5 acceptance and approval of the Phase 7 manual-review design. This file
+distinguishes implementation evidence from formal Project Lead acceptance.
 
 ## Current snapshot
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 work is isolated in `codex/p5-acceptance`. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 17 commits ahead / 11 behind and the branch is diverged. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
-| Phase 5 acceptance | **Accepted by the Project Lead on 2026-12-04.** P5.18 technical verification is complete; live OpenAI behavior/model accuracy remains unverified. Issue #25 is closed after the acceptance PR merge. |
-| Phase 6 | Implementation is in PR #60. Offline tests pass (850 passed, 9 skipped); real Google connection/sync is **not verified** and remains an acceptance blocker. |
-| Phase 7 | Design approved in PR #61; implementation Issues #35–#42 assigned to YunisSadig. Coding starts only after Phase 6 is accepted and merged. Current review queue remains read-only. |
+| Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
+| Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. PR #60 remains Draft and unmerged. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. Implementation Issues #36–#42 remain open and must not start until Phase 6 is accepted and merged and the Project Lead confirms the start. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -34,6 +34,27 @@ current results.
 | Streamlit start using API and disposable database | Passed: local server started and `/_stcore/health` returned HTTP 200 / `ok` |
 | Demo CLI using a separate disposable database and no OpenAI credentials | Ran safely: 10 emails, 1 content duplicate, 9 `FAILED`, exit code 1 as expected without model credentials; no real OpenAI request |
 | Live OpenAI smoke test | Not run; mocks/fixtures are not live verification |
+
+## Phase 6 verification record
+
+| Check | Result |
+|-------|--------|
+| Full Phase 5 + Phase 6 pytest suite (historical tested snapshot) | 850 passed, 9 skipped in 85.59s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests (historical tested snapshot) | 28 passed |
+| `pip check` | Passed on historical tested snapshot |
+| `git diff --check` | Passed on historical tested snapshot |
+| Secret scan | Gitleaks 8.30.1: no findings in all non-ignored project files or 103 Git commits; an initial whole-directory scan matched ignored `.venv` examples only |
+| FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
+| GitHub Actions run #6 (current pre-rebase head `f63bd488db0dba6314c9f65039b2a3a1fdab3b7f`) | Passed: 850 passed, 9 skipped; `pip check` clean. Nine live OpenAI tests intentionally skipped. |
+| Live Google | NOT VERIFIED — credentials and resource identifiers not provided; no live request or write made |
+
+The SQLite schema stayed at version 1. Google tests use fakes and temporary
+SQLite databases; they verify client construction and sync request behavior,
+including no append retry after a lost response, ID reconciliation, Shared
+Drive flags, and two-stage plan fingerprint validation. They do not verify
+Google account permissions or actual remote Sheet state. Phase 6 is not
+complete under its live-connection acceptance criterion until a real sync is
+observed.
 
 The repository test suite includes nine live OpenAI cases gated by
 `RUN_LIVE_OPENAI_TESTS=1` and configured credentials. The standard P5.18
@@ -67,24 +88,26 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Item | Status / impact |
 |------|-----------------|
 | OpenAI schema acceptance and model accuracy | Not established by fake-client tests; requires a successful live request for API behavior and a separate evaluation for accuracy. |
-| Google Drive/Sheets | Not implemented; Phase 6 needs service-account configuration and owner-provided folder/spreadsheet identifiers for real verification. |
+| Google Drive/Sheets | Mock-verified implementation only. Owner-provided credentials, folder ID and spreadsheet ID are needed for live verification. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
-| CI / branch protection / public deployment | Not evidenced as configured; do not claim production readiness. |
+| CI | Python 3.13 GitHub Actions regression workflow is present on the Phase 6 branch, but no run is recorded for the latest head. |
 | SQLite schema changes | Protected. Any proposed schema change requires a documented design and Project Lead approval. |
 | Email content | Untrusted. UI must continue to render it safely as plain text; AI output remains a proposal validated by backend code. |
 
 ## Roadmap and dependencies
 
-1. **Phase 5 accepted on 2026-12-04.** PR #59 integrated the P5.18 report and
-   formal acceptance record; live OpenAI behavior/model accuracy remains a
-   separately stated limitation, not a verified capability.
-2. **Phase 6:** PR #60 contains the implementation and offline verification.
-   It must be integrated onto the current `main`, then pass a real read-only
-   Google preflight and a controlled, explicitly confirmed sync before Phase 6
-   can be accepted. No credentials or external resource IDs belong in Git.
-3. **Phase 7:** design is approved in PR #61. YunisSadig owns Issues #35–#42
-   end-to-end. Implementation starts only after Phase 6 is accepted and merged.
+1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
+2. Phase 6 implementation and mocked regression checks are prepared. PR #60
+   targets `main`, is 17 commits ahead / 11 behind, and needs a clean rebase
+   plus a fresh full regression run on the rebased head. The current pre-rebase
+   head passed GitHub Actions run #6 (850 passed / 9 skipped; pip check clean). Live Google access and sync remain
+   unverified until the local service-account file, Drive Folder ID, and
+   Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
+   without the read-only preflight and an explicitly approved controlled sync.
+3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
+   Implementation Issues #36–#42 remain blocked until Phase 6 is formally
+   accepted and merged into `main`, followed by Project Lead start approval.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -101,10 +124,14 @@ completion percentage. Do not infer project completion from closed issues.
   startup checks returned healthy results using temporary databases. The demo
   CLI no-credential safety run ended with 9 `FAILED`, 1 content duplicate,
   and expected exit code 1. Live OpenAI was not verified.
+- **2026-12-03 — Phase 6 P2 hardening:** 850 passed / 9 skipped in the full
+  suite; 28 targeted Google tests passed; pip check and diff check passed;
+  Gitleaks 8.30.1 found no secrets in non-ignored project files or 103 commits.
+  No live Google request/write was made, and no OpenAI test was enabled.
 
 ## Acceptance boundary
 
-**Formal Phase 5 acceptance was granted by the Project Lead on 2026-12-04.**
-The accepted scope is the implemented Phase 5 workflow plus the P5.18 offline
-verification record. This does not claim live OpenAI model accuracy, Google
-integration, production readiness, or authentication.
+Phase 5 has been formally accepted; its historical P5.18 verification record
+remains unchanged. Phase 6 has only mocked implementation acceptance so far;
+its live Google acceptance gate remains open. Phase 7 design approval does not
+authorize Phase 7 implementation before the Phase 6 gate is satisfied.

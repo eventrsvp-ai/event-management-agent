@@ -3,6 +3,7 @@
 *.env
 !.env.example
 credentials/
+/secrets/
 *service-account*.json
 token.json
 .streamlit/secrets.toml
