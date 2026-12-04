@@ -8,10 +8,10 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`, but its head still needs rebasing: compare reports 12 commits ahead and 11 behind (checked 2026-12-04); the head needs rebasing. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 15 commits ahead / 11 behind and the branch is diverged. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
-| Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
+| Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. PR #60 remains Draft and unmerged. |
 | Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. Implementation Issues #36–#42 remain open and must not start until Phase 6 is accepted and merged and the Project Lead confirms the start. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
@@ -39,12 +39,13 @@ current results.
 
 | Check | Result |
 |-------|--------|
-| Full Phase 5 + Phase 6 pytest suite | 850 passed, 9 skipped in 85.59s; live OpenAI checks skipped (credentials not configured) |
-| Phase 6/config targeted tests | 28 passed |
-| `pip check` | Passed: no broken requirements |
-| `git diff --check` | Passed on current working diff |
+| Full Phase 5 + Phase 6 pytest suite (historical tested snapshot) | 850 passed, 9 skipped in 85.59s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests (historical tested snapshot) | 28 passed |
+| `pip check` | Passed on historical tested snapshot |
+| `git diff --check` | Passed on historical tested snapshot |
 | Secret scan | Gitleaks 8.30.1: no findings in all non-ignored project files or 103 Git commits; an initial whole-directory scan matched ignored `.venv` examples only |
 | FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
+| Latest-head CI | No workflow run recorded for current head `41f52ef12b24f348fe5b2bebddf83c95950c118f` |
 | Live Google | NOT VERIFIED — credentials and resource identifiers not provided; no live request or write made |
 
 The SQLite schema stayed at version 1. Google tests use fakes and temporary
@@ -90,7 +91,7 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Google Drive/Sheets | Mock-verified implementation only. Owner-provided credentials, folder ID and spreadsheet ID are needed for live verification. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
-| CI | A Python 3.13 GitHub Actions regression workflow has been added on the Phase 6 branch; no run is yet recorded for the latest head. Branch protection and public deployment are not evidenced. |
+| CI | Python 3.13 GitHub Actions regression workflow is present on the Phase 6 branch, but no run is recorded for the latest head. |
 | SQLite schema changes | Protected. Any proposed schema change requires a documented design and Project Lead approval. |
 | Email content | Untrusted. UI must continue to render it safely as plain text; AI output remains a proposal validated by backend code. |
 
@@ -98,10 +99,10 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
 2. Phase 6 implementation and mocked regression checks are prepared. PR #60
-   targets `main`, but its branch is 12 commits ahead / 11 behind and needs a
-   clean rebase plus a fresh full regression run. Live Google access and sync
-   remain unverified until the local service-account file, Drive Folder ID,
-   and Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
+   targets `main`, is 15 commits ahead / 11 behind, and needs a clean rebase
+   plus a fresh full regression run. Live Google access and sync remain
+   unverified until the local service-account file, Drive Folder ID, and
+   Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
    without the read-only preflight and an explicitly approved controlled sync.
 3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
    Implementation Issues #36–#42 remain blocked until Phase 6 is formally
