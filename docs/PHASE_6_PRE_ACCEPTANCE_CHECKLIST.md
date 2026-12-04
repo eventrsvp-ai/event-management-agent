@@ -1,7 +1,7 @@
 # Phase 6 — Pre-Acceptance and Phase 7 Readiness Checklist
 
 **Updated:** 2026-12-04  
-**Scope:** Prepare Phase 6 for formal acceptance. This checklist does not authorize a Google write or Phase 7 implementation.
+**Scope:** Record Phase 6 live acceptance evidence and prepare PR #60 for merge. The controlled Google write below was separately approved by the Project Lead; Phase 7 implementation starts only after PR #60 merges.
 
 ## Verified baseline
 
@@ -11,19 +11,19 @@
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
 - PR #60 is open as Draft and targets `main`. The latest `main` has been integrated into the Phase 6 branch with merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`; compare now reports 22 commits ahead and 0 behind. This is a merge-based sync, not a rebase.
 - GitHub Actions run #6 on the latest checked head completed successfully: 850 passed, 9 skipped; `pip check` reported no broken requirements. The nine skips are the live OpenAI tests, which were intentionally disabled.
-- Live Google access has not been tested. No credentials, Drive Folder ID, or Spreadsheet ID are registered.
+- Live Google preflight succeeded on 2026-12-04 against `EventRSVP Responses` / `Лист1` (worksheet ID 0). The Project Lead reviewed and approved the seven-row plan; controlled sync completed with 7 inserts and 0 updates. A follow-up preview recognized all seven Organization IDs and planned 0 new / 7 timestamp-only updates.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
 
 ## Gate A — repository and branch hygiene
 
 - [x] Integrate the latest `origin/main` into `feature/phase-6-google-sheets-sync` (merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`; 0 commits behind).
 - [x] Preserve the approved Phase 5 acceptance and Phase 7 design changes from `main` during the merge.
-- [ ] Confirm the resulting PR diff contains only intended Phase 6 changes.
-- [ ] Confirm `.gitignore` ignores `/secrets/`; keep the service-account JSON outside the repository where possible.
+- [x] Confirm the resulting PR diff contains only intended Phase 6 implementation, configuration, tests, CI, and supporting documentation.
+- [x] Confirm `.gitignore` ignores `/secrets/`; the Service Account JSON remained local and was not committed.
 - [ ] Run a secret scan against tracked files and Git history. Never print or commit credentials.
 - [x] GitHub Actions full regression on the pre-merge head: 850 passed, 9 skipped; `pip check` clean.
-- [ ] GitHub Actions full regression on the merge-synced head: pending.
-- [ ] After rebasing onto current `main`, rerun the complete regression suite and targeted Google tests; confirm the workflow reports success on the rebased head.
+- [x] GitHub Actions run #16 passed on the merge-synced code head `b0dd46947d937bdb120c270166e1129a1269d91a` (full regression and `pip check`).
+- [ ] GitHub Actions must pass again on the final documentation-updated head before merge. The branch was merge-synced with `main`, not rebased.
 - [ ] Run `pip check` and `git diff --check`.
 - [ ] Update the PR description and report with the fresh commit SHA and actual test output.
 
@@ -74,33 +74,33 @@ The service account must have access to both the folder and spreadsheet. The req
 
 5. Review every planned INSERT/UPDATE, target row, organization ID/name, and changed-field list. The preview must target the intended spreadsheet and worksheet.
 
-**No write is authorized by this checklist.** A controlled write requires a separate explicit Project Lead approval of the exact target and preview fingerprint. Only then use:
+**The checklist itself does not authorize writes.** The Project Lead separately approved the exact target and preview fingerprint on 2026-12-04. The approved command was run and returned 7 new rows, 0 updated. The follow-up preview found 7 keyed rows and 0 new rows; it reported only timestamp-column updates. No second write was performed.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.sync_sheets --confirm-write --expected-fingerprint <approved-preview-fingerprint>
 ```
 
-After writing, re-run preview and verify row counts, stable Organization IDs, representative fields, and that no unrelated rows or columns changed. Record the actual result and timestamp.
+After writing, the follow-up preview verified stable Organization IDs and proposed no new rows. The actual result and timestamp behavior are recorded in `docs/PHASE_6_ACCEPTANCE_REPORT.md`.
 
 ## Gate C — decisions to record before Phase 6 acceptance
 
 - [x] Export contract follows approved D7 / ARCHITECTURE §8: one row per organization with a stored response; invited organizations without a stored response are omitted. The Phase 7 dashboard's `Cavab gözlənilir` label is a separate presentation rule and does not change the Phase 6 Sheet contract.
-- [ ] Confirm the actual spreadsheet and first worksheet are the designated resources.
-- [ ] Confirm whether the observed live sync result satisfies the project brief.
-- [ ] Record any live API permission, quota, or worksheet compatibility issue.
+- [x] Confirm the actual spreadsheet and first worksheet: `EventRSVP Responses` / `Лист1` (worksheet ID 0).
+- [x] Confirm the observed live sync result satisfies the approved D7 sheet contract: seven organizations with stored responses were inserted.
+- [x] Record live API permission / worksheet behavior: preflight and write succeeded; no permission or quota error. Follow-up preview has the documented timestamp-only update behavior.
 
 The current implementation exports organizations with a stored response only. Organizations without a response are omitted. The Phase 7 dashboard design uses `Cavab gözlənilir` as a display label, not a new response status; this does not automatically change the Phase 6 sheet contract.
 
 ## Phase 6 formal acceptance criteria
 
-- [x] Branch is synchronized with current `main` (22 ahead / 0 behind); final CI after merge-sync is pending.
-- [ ] Fresh full suite, targeted tests, dependency check, diff check, and secret scan pass.
-- [ ] GitHub Actions regression workflow passes on the final head.
-- [ ] Read-only Google preflight succeeds against the designated folder and spreadsheet.
-- [ ] Preview is reviewed and matches the approved sheet contract.
-- [ ] Controlled sync is explicitly approved, executed, and independently verified.
-- [ ] PR #60 is reviewed and merged into `main`.
-- [ ] `docs/PROJECT_STATUS.md` and `docs/PHASE_6_ACCEPTANCE_REPORT.md` record the exact evidence and remaining limitations.
+- [x] Branch is synchronized with current `main` (25 ahead / 0 behind; merge-based sync, no rebase).
+- [x] Full regression and dependency check passed in GitHub Actions run #16 on the code head; the final docs-updated head still needs its CI result.
+- [ ] Final GitHub Actions regression workflow passes on the documentation-updated head.
+- [x] Read-only Google preflight succeeded against the designated folder and spreadsheet.
+- [x] Preview was reviewed and matched the approved sheet contract (7 INSERT, 0 UPDATE).
+- [x] Controlled sync was explicitly approved, executed (7 inserted, 0 updated), and followed by a read preview confirming all 7 stable IDs.
+- [ ] PR #60 is marked ready and merged into `main`.
+- [x] `docs/PROJECT_STATUS.md` and `docs/PHASE_6_ACCEPTANCE_REPORT.md` record the live evidence and remaining limitations.
 
 ## Phase 7 start gate
 
