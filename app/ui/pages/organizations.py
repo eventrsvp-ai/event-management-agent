@@ -199,7 +199,7 @@ else:
 
     by_status = {code: sum(r["status"] == code for r in current.values())
                  for code in labels.RESPONSE_STATUSES}
-    for col, code in zip(st.columns(4), labels.RESPONSE_STATUSES):   # ≤ 4 columns per row (§7)
+    for col, code in zip(st.columns(4), labels.RESPONSE_STATUSES, strict=True):   # ≤ 4 columns per row (§7)
         col.metric(labels.response_status(code)[0], by_status[code], border=True)
     st.columns(4)[0].metric(labels.NO_RESPONSE[0], len(items) - len(current), border=True,
                             help="Cavabı hələ emal edilməmiş təşkilatlar (status deyil).")

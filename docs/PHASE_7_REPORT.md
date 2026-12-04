@@ -46,12 +46,13 @@ New Phase 7 test files (collected tests):
 | `tests/test_api_filters.py` | 30 | Filters, combinations, invalid values, Type A filter |
 | `tests/test_export.py` | 21 | CSV rows/columns, BOM, "Cavab gözlənilir", formula injection incl. leading whitespace/control/format characters |
 | `tests/test_manual_review.py` | 44 | Service rules, stale and repeat submissions, schema v2 triggers and migration, guard, watermark |
-| `tests/test_api_review_actions.py` | 25 | Write routes, Origin/header/content-type protection, error codes, no CORS |
+| `tests/test_api_review_actions.py` | 26 | Write routes, Origin/header/content-type protection, error codes, no CORS |
 | `tests/test_ui_dashboard.py` | 4 | Status counts, filters, CSV button (UI → API → SQLite) |
 | `tests/test_ui_inbox.py` | 2 | Inbox filters and plain-text detail |
-| `tests/test_ui_review_actions.py` | 7 | Queue types, confirm box, approve/correct/match/resolve, stale page, API errors |
+| `tests/test_ui_review_actions.py` | 10 | Queue types, confirm box, approve/correct/match/resolve, stale page, item resolved elsewhere, stable picker, API errors |
 | `tests/test_phase7_e2e.py` | 2 | Full run below; replay after manual review |
-| **Total** | **135** | |
+| `tests/test_api_threads.py` | 2 | Request connection works across worker threads (manual QA bug 1) |
+| **Total** | **141** | |
 
 The service tests were mutation-checked during #40: five deliberate faults
 were put into `app/agent/manual_review.py` one at a time and each made at
@@ -70,6 +71,48 @@ version and changes no current response.
 
 **Full suite and checks:** see §5.
 
+## 3a. Manual QA (live API + Streamlit, fictional demo data)
+
+The app was run for real (Uvicorn on 127.0.0.1:8000, Streamlit on 8501) on a
+temporary database: the ten demo emails processed with fixture output, plus
+two fictional review emails carrying HTML/Markdown/formula text and a
+prompt-injection line. Checked by hand with `curl` and the browser:
+
+| Area | Result |
+|---|---|
+| Schema upgrade | A v1 database built by `main`'s code upgraded to v2 by `app.bootstrap`; all existing rows identical; second run is a no-op; decisions work on the upgraded DB |
+| Filters | Valid, invalid (`422 INVALID_FILTER`), 201-char search, whitespace-only and SQL-like search all behave |
+| CSV | BOM, 7 rows × 23 columns, Azerbaijani labels, `nosniff` + `no-store` + attachment |
+| Write protection | No header, `0` header, foreign / `null` / wrong-port Origin, form and `text/plain` bodies, bad Host, CORS preflight, GET on a POST route: all refused, nothing written |
+| Bad bodies | String id, extra field, broken / empty / non-UTF-8 JSON: `422 INVALID_DECISION` |
+| Races | 10 parallel approves, 6 parallel matches to different organizations, 5 parallel resolves, 6 parallel corrections: exactly one 200, the rest 409, one write |
+| Untrusted text in UI | `<script>`, `<img onerror>`, Markdown link and `=HYPERLINK` shown as literal text; no image, link or script in the DOM |
+| Decision flows | Match, resolve `NO_CHANGE`, refused no-op approve (clear Azerbaijani message), confirm box required |
+| Mobile 375 px | No horizontal overflow on Təşkilatlar, Emal vəziyyəti, Yoxlama növbəsi |
+
+**Bugs found and fixed (each with a regression test):**
+
+1. **HTTP 500 under concurrent requests (present in `main` too).** `get_db`
+   opened the SQLite connection in one worker thread and FastAPI ran the route
+   in another; `sqlite3` refuses that by default. 11 of 40 parallel GETs on
+   `/responses` failed, and losing match/resolve races got 500 instead of
+   409. Fix: `db.connect(..., any_thread=True)` for the API's per-request
+   connection only (still one request at a time). After: 100/100 parallel
+   GETs succeed; races give one 200 and 409s. Test: `tests/test_api_threads.py`.
+2. **Non-UTF-8 body** got FastAPI's English `400` text instead of the shared
+   Azerbaijani format; now `422 INVALID_DECISION` on review routes.
+3. **Review page picker followed list positions, not items.** When another
+   tab resolved an item, the picker jumped to a neighbour and a submit from
+   the old page was dropped without a word; in the browser the picker could
+   even keep the old label above another organization's form. Fix: stable
+   item ids, an explicit "already resolved elsewhere — nothing was sent"
+   message, and the picker value is always set on the server so the label
+   matches the form. Tests in `tests/test_ui_review_actions.py`.
+
+**Not changed (minor, for the team):** on Təşkilatlar the "Cavabın
+təfərrüatları" picker does not follow the table search; repeated query
+parameters (`?state=A&state=B`) use the last value (FastAPI default).
+
 ## 4. Known limits
 
 - Single local operator. Decisions record no operator name or free-text
@@ -85,7 +128,7 @@ version and changes no current response.
 
 | Check | Result |
 |---|---|
-| Full pytest suite | **986 passed, 9 skipped** in 194 s (2026-12-04, Windows, Python 3.13); the 9 skips are the live OpenAI tests |
+| Full pytest suite | **992 passed, 9 skipped** after the manual-QA fixes (2026-12-04, Windows, Python 3.13); 986 before them. The 9 skips are the live OpenAI tests |
 | `pip check` | `uv pip check`: all 69 installed packages compatible |
 | `git diff --check` | Clean |
 | Live OpenAI tests | Skipped (`RUN_LIVE_OPENAI_TESTS` not enabled, no credentials) |
@@ -94,4 +137,4 @@ version and changes no current response.
 
 Commits on the branch (oldest first): `c4e354e` #36, `fc20db2` #40 service,
 `3991ada` + `6d637d1` #40 API, `737d363` #37, `d4e6a00` #38, `e6a211e`
-#39/#41, then the #42 commit with this report.
+#39/#41, `665ab6d` #42, `3b39b07` dependency pin, then the manual-QA fix commit.

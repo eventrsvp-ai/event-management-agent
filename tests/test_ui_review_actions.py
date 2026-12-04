@@ -25,7 +25,7 @@ def _queue_page():
 def _select(at, text):
     box = next(b for b in at.selectbox if b.label == "Element")
     index = next(i for i, option in enumerate(box.options) if text in option)
-    box.set_value(index).run()
+    box.select_index(index).run()
     assert not at.exception
     return at
 
@@ -111,6 +111,7 @@ def test_needs_review_status_cannot_be_approved_but_can_be_corrected(processed):
     assert any("Düzəliş yadda saxlanıldı" in s.value for s in at.success)
     current = processed.get("/api/v1/responses/ORG-006").json()["current"]
     assert current["status"] == "CONFIRMED" and current["version_review_reasons"] == []
+    assert current["version_id"] != v and current["source"] == "manual"
     assert [r["last_name"] for r in current["representatives"]] == ["Quliyeva", "Əliyev"]
 
 
@@ -125,6 +126,7 @@ def test_invalid_correction_shows_the_api_message_and_writes_nothing(processed):
     at.button(key=f"{key}-submit").click().run()
     assert any("İmtina statusunda nümayəndə ola bilməz" in e.value for e in at.error)
     assert _history_len(processed, "ORG-004") == before
+    assert _version(processed, "ORG-004") == v
 
 
 def test_stale_page_gets_a_conflict_and_a_reload_hint(processed):
@@ -195,6 +197,7 @@ def test_matched_email_applied_after_correcting_its_organization(processed, api_
     at.button(key=f"{key}-submit").click().run()                   # keep the data, new manual version
     assert any("Düzəliş yadda saxlanıldı" in s.value for s in at.success)
     manual = _version(processed, "ORG-005")
+    assert manual != v
 
     at = _select(at, f"Məktub #{email_id}")
     key = f"resolve-{email_id}"
@@ -203,4 +206,45 @@ def test_matched_email_applied_after_correcting_its_organization(processed, api_
     at.button(key=f"{key}-submit").click().run()
     assert any("Qərar yadda saxlanıldı" in s.value for s in at.success)
     assert processed.get(f"/api/v1/emails/{email_id}").json()["processing_state"] == "APPLIED"
-    assert not processed.get("/api/v1/responses/ORG-005").json()["current"]["needs_manual_review"]
+    current = processed.get("/api/v1/responses/ORG-005").json()["current"]
+    assert current["version_id"] == manual and not current["needs_manual_review"]
+
+
+# ---------------------------------------------------------------- selection stability (manual QA of PR #63)
+
+def test_item_resolved_elsewhere_is_reported_not_silently_dropped(processed):
+    v = _version(processed, "ORG-004")
+    at = _select(_queue_page(), "ORG-004")
+    response = processed.post("/api/v1/review/responses/ORG-004/approve", json={"expected_version_id": v},
+                              headers={"X-Event-Agent-Request": "1"})                 # another tab
+    assert response.status_code == 200
+    before = _history_len(processed, "ORG-004")
+
+    at.checkbox(key="approve-ORG-004-confirm").check()
+    at.button(key="approve-ORG-004-submit").click().run()
+    assert not at.exception
+    assert any("artıq növbədə deyil" in i.value for i in at.info)
+    assert _history_len(processed, "ORG-004") == before                              # nothing written
+
+
+def test_selection_stays_on_the_same_item_when_another_leaves_the_queue(processed):
+    at = _select(_queue_page(), "ORG-006")
+    v = _version(processed, "ORG-004")
+    processed.post("/api/v1/review/responses/ORG-004/approve", json={"expected_version_id": v},
+                   headers={"X-Event-Agent-Request": "1"})                          # item above ORG-006
+    at.run()
+    box = next(b for b in at.selectbox if b.label == "Element")
+    assert "ORG-006" in box.format_func(box.value)
+    assert not any("artıq növbədə deyil" in i.value for i in at.info)
+
+
+def test_own_decision_moves_the_picker_to_a_real_item_without_the_gone_hint(processed):
+    v = _version(processed, "ORG-004")
+    at = _select(_queue_page(), "ORG-004")
+    at.checkbox(key="approve-ORG-004-confirm").check()
+    at.button(key="approve-ORG-004-submit").click().run()
+    assert any("Cavab təsdiqləndi" in s.value for s in at.success)
+    assert not any("artıq növbədə deyil" in i.value for i in at.info)
+    box = next(b for b in at.selectbox if b.label == "Element")
+    assert "ORG-004" not in box.format_func(box.value)
+    assert _version(processed, "ORG-004") != v

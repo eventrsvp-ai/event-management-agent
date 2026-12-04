@@ -514,15 +514,19 @@ def resolve_db_path(db_path: str | Path | None = None) -> Path:
     return path if path.is_absolute() else PROJECT_ROOT / path
 
 
-def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
+def connect(db_path: str | Path | None = None, *, any_thread: bool = False) -> sqlite3.Connection:
     """Open a connection with foreign keys enforced and a 5-second busy timeout.
 
     The connection runs in autocommit mode; writes are grouped with
-    :func:`transaction`.
+    :func:`transaction`. ``any_thread=True`` allows use from a thread other than
+    the one that opened it. Only for a connection that is still used by one
+    caller at a time (the API's per-request connection: FastAPI may open it and
+    run the route in different worker threads).
     """
     path = resolve_db_path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
+    conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000,
+                           check_same_thread=not any_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_MS)}")

@@ -43,7 +43,7 @@ def get_db(settings: Settings = Depends(get_settings)) -> Iterator[sqlite3.Conne
     path = database_path(settings)
     if not path.is_file():
         raise HTTPException(status_code=503, detail=DATABASE_NOT_READY)
-    conn = db.connect(path)
+    conn = db.connect(path, any_thread=True)   # one request at a time; see db.connect
     try:
         if not database_ready(conn):
             raise HTTPException(status_code=503, detail=DATABASE_NOT_READY)
@@ -60,7 +60,7 @@ def get_optional_db(
     if not path.is_file():
         yield None
         return
-    conn = db.connect(path)
+    conn = db.connect(path, any_thread=True)   # one request at a time; see db.connect
     try:
         if not database_ready(conn):
             raise HTTPException(status_code=503, detail=DATABASE_NOT_READY)

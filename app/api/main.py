@@ -8,9 +8,10 @@ No authentication: local MVP only (D12). Do not expose publicly.
 """
 
 from fastapi import FastAPI, Request
-from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes import analyzer, demo, health, organizations, processing, review_actions
@@ -55,13 +56,27 @@ def create_app() -> FastAPI:
     for module in (health, organizations, demo, analyzer, processing, review_actions):
         application.include_router(module.router, prefix=API_PREFIX)
 
+    def is_review(request: Request) -> bool:
+        return request.url.path.startswith(f"{API_PREFIX}/review/")
+
+    def invalid_decision() -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": error_body(
+            "INVALID_DECISION", "Sorğunun məlumatı yanlışdır və ya natamamdır.")})
+
     @application.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
         """Review decisions answer in the shared Azerbaijani error format (design §10.2)."""
-        if request.url.path.startswith(f"{API_PREFIX}/review/"):
-            return JSONResponse(status_code=422, content={"detail": error_body(
-                "INVALID_DECISION", "Sorğunun məlumatı yanlışdır və ya natamamdır.")})
+        if is_review(request):
+            return invalid_decision()
         return await request_validation_exception_handler(request, exc)
+
+    @application.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException):
+        """A body FastAPI cannot read (e.g. not UTF-8) is a 400 with English text; give review
+        callers the same Azerbaijani INVALID_DECISION as for any other malformed body."""
+        if is_review(request) and exc.status_code == 400 and isinstance(exc.detail, str):
+            return invalid_decision()
+        return await http_exception_handler(request, exc)
 
     @application.get("/", include_in_schema=False)
     def root() -> dict:

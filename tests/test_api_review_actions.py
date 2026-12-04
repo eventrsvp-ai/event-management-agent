@@ -214,3 +214,11 @@ def test_no_cors_headers_and_preflight_is_not_granted(processed):
 def test_read_endpoints_still_need_no_header(processed):
     assert processed.get("/api/v1/review-queue").status_code == 200
     assert processed.get("/api/v1/responses").status_code == 200
+
+
+def test_body_that_is_not_utf8_gets_the_shared_error_format(processed):
+    """Found in manual QA: a non-UTF-8 body returned FastAPI's English 400 text."""
+    response = processed.post("/api/v1/review/emails/1/match", content=b'{"organization_id":"ORG-\xe9"}',
+                              headers={"X-Event-Agent-Request": "1", "Content-Type": "application/json"})
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "INVALID_DECISION"

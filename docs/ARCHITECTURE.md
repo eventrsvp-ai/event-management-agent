@@ -616,6 +616,10 @@ Rules:
   analyzer's technical `error_detail` is never returned to API clients.
 - No authentication and no CORS middleware: local development only. Before
   any exposure beyond `127.0.0.1`, authentication must be designed and approved.
+- Each request opens its own SQLite connection (`get_db`) with
+  `db.connect(..., any_thread=True)`: FastAPI may open it and run the route in
+  different worker threads. The connection is still used by one request at a
+  time; concurrent writers are serialized by `BEGIN IMMEDIATE` and the busy timeout.
 - Write routes (§9c) need `X-Event-Agent-Request: 1`, a JSON body, and an
   `Origin` (when sent) of the Streamlit UI on port 8501.
 

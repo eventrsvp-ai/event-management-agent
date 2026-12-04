@@ -21,6 +21,10 @@ EDITABLE_STATUSES = ("CONFIRMED", "REJECTED", "PARTIAL")
 REPRESENTATIVE_SLOTS = 4
 CONFIRM_LABEL = "Qərarı təsdiq edirəm"
 STALE_HINT = "Məlumat bu arada dəyişib — səhifəni yeniləyin və yenidən baxın."
+SELECT_KEY = "review-element"
+DECIDED_KEY = "review_decided"
+GONE_HINT = ("Əvvəl seçdiyiniz element artıq növbədə deyil — o başqa yerdə həll edilib. "
+             "Bu səhifədən onun üçün heç nə göndərilmədi.")
 OUTCOME_LABELS = {"NO_CHANGE": "Baxıldı — dəyişiklik yoxdur", "APPLIED": "Tətbiq edildi"}
 
 
@@ -60,6 +64,7 @@ def _submit(result: api_client.ApiResult, success: str, *, form_key: str,
     seen = (f"seen-{organization_id}",) if organization_id else ()
     if result.ok:
         _forget(form_key, "seen-")
+        st.session_state[DECIDED_KEY] = True
         st.session_state[FLASH_KEY] = success
         st.rerun()
     st.error(result.error, icon=":material/error:")
@@ -269,6 +274,7 @@ st.info("Hər qərar yeni dəyişməz qeyd yaradır: əvvəlki versiyalar, məkt
         "Qərar yalnız təsdiq qutusu işarələndikdən sonra göndərilir.", icon=":material/verified_user:")
 
 _apply_pending_reset()
+decided = st.session_state.pop(DECIDED_KEY, False)   # our own decision removed the item
 flash = st.session_state.pop(FLASH_KEY, None)
 if flash:
     st.success(flash, icon=":material/check_circle:")
@@ -291,6 +297,7 @@ else:
                             border=True)
 
     if queue["total"] == 0:
+        st.session_state.pop(SELECT_KEY, None)              # no picker on screen to go stale
         empty_state("Növbə boşdur — hazırda əl ilə yoxlama tələb edən element yoxdur.")
     else:
         st.subheader("Cavablar")
@@ -344,18 +351,35 @@ else:
 
         actionable = ([("response", item) for item in queue["organizations"]]
                       + [("email", item) for item in matched + unmatched])
-        if actionable:
+        if not actionable:                                  # only failed emails left
+            st.session_state.pop(SELECT_KEY, None)
+        else:
             st.subheader("Qərar ver")
 
-            def _describe(index: int) -> str:
-                kind, item = actionable[index]
+            # Stable ids, not list positions: when another item leaves the queue the
+            # selection stays on the same item instead of jumping to its neighbour.
+            by_id = {(f"response:{item['organization_id']}" if kind == "response"
+                      else f"email:{item['email_id']}"): (kind, item) for kind, item in actionable}
+
+            def _describe(item_id: str) -> str:
+                kind, item = by_id[item_id]
                 if kind == "response":
                     return f"Cavab · {item['organization_id']} · {item['organization_name']}"
                 place = item["matched_organization_id"] or "təşkilat tapılmadı"
                 return f"Məktub #{item['email_id']} · {item['provider_message_id']} · {place}"
 
-            choice = st.selectbox("Element", range(len(actionable)), format_func=_describe)
-            kind, item = actionable[choice]
+            previous = st.session_state.get(SELECT_KEY)
+            if previous is not None and previous not in by_id and not decided:
+                # Resolved elsewhere (another tab or reviewer). Its form is gone, so a
+                # submit from the old page could not run: say so instead of dropping it.
+                st.session_state.pop(f"seen-{previous.split(':', 1)[1]}", None)
+                st.info(GONE_HINT, icon=":material/info:")
+            if st.session_state.get(SELECT_KEY) not in by_id:
+                # Set the value on the server, never just delete the key: a deleted key
+                # lets the browser keep showing the old label above another item's form.
+                st.session_state[SELECT_KEY] = next(iter(by_id))
+            choice = st.selectbox("Element", list(by_id), format_func=_describe, key=SELECT_KEY)
+            kind, item = by_id[choice]
             with st.container(border=True):
                 if kind == "response":
                     _response_actions(item["organization_id"])
