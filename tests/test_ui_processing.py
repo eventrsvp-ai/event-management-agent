@@ -230,10 +230,10 @@ def test_review_queue_lists_flagged_responses_and_failed_emails(api_db, processe
     organizations = at.dataframe[0].value
     assert list(organizations["ID"]) == [item["organization_id"] for item in queue["organizations"]]
     assert len(organizations) > 0
-    failed = at.dataframe[-1].value
+    failed = next(frame.value for frame in at.dataframe if "Mənbə" in frame.value.columns)
     assert list(failed["ID"]) == [failed_id]
-    assert any("yalnız baxış üçündür" in i.value for i in at.info)
-    assert len(at.button) == 0  # read-only: no actions
+    # Phase 7: decisions are possible, and the page says they never edit history
+    assert any("yeni dəyişməz qeyd" in i.value for i in at.info)
     assert "secret" not in _texts(at)
     _assert_no_raw_codes(at)
 

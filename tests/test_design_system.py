@@ -132,11 +132,11 @@ def test_processing_page_shows_empty_state(ui_with_empty_lists):
     assert any("hələ emal edilmiş məktub yoxdur" in i.value for i in at.info)
 
 
-def test_review_queue_page_shows_empty_state_and_read_only_note(ui_with_empty_lists):
+def test_review_queue_page_shows_empty_state_and_history_note(ui_with_empty_lists):
     at = AppTest.from_file(MAIN, default_timeout=30).run()
     at.switch_page("ui/pages/review_queue.py").run()
     assert not at.exception
     assert len(at.dataframe) == 0
     infos = [i.value for i in at.info]
-    assert any("yalnız baxış üçündür" in i for i in infos)
+    assert any("yeni dəyişməz qeyd" in i for i in infos)
     assert any("Növbə boşdur" in i for i in infos)
