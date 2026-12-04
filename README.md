@@ -7,9 +7,10 @@ imtina etdikdə imtina (səbəbi yazılıbsa, səbəbi ilə) qeydə alınır. N�
 yekun təyinatı Google Drive-dakı müəyyən qovluqda saxlanan Google Sheets
 cədvəlidir (hələ hazır deyil).
 
-> **Cari vəziyyət (2026-12-03):** Phase 5 emal axını `main`-də tətbiq edilib.
-> P5.18 texniki yoxlamaları tamamlanıb; rəsmi Phase 5 qəbulu Layihə
-> Rəhbərinin qərarını gözləyir. Phase 6 işinə ayrıca açıq icazə ilə başlanıb.
+> **Cari vəziyyət (2026-12-04):** Phase 5 Layihə Rəhbəri tərəfindən qəbul edilib.
+> Phase 6 Google Sheets kodu PR #60-dadır; real Google bağlantısı və sinxronizasiya
+> hələ yoxlanılmayıb. Phase 7 dizaynı PR #61-də təsdiqlənib; implementasiya
+> Phase 6 qəbulundan sonra başlayacaq.
 > Ətraflı: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## 1. Hazırkı imkanlar
@@ -20,9 +21,9 @@ cədvəlidir (hələ hazır deyil).
 | AI Email Analyzer: bir məktubu OpenAI ilə analiz edir, **yalnız təklif** qaytarır | 🟡 hazırdır, saxta müştəri ilə test olunub; **real API ilə yoxlanılmayıb** |
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
-| Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 qəbul yoxlamaları davam edir |
-| Google Drive / Sheets | ❌ Phase 6 |
-| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | ❌ Phase 7; hazırkı yoxlama növbəsi yalnız oxuma üçündür |
+| Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 qəbul edilib; offline texniki yoxlamalar tamamlanıb |
+| Google Drive / Sheets | 🟡 Phase 6 kodu PR #60-dadır; real Google inteqrasiyası hələ yoxlanılmayıb |
+| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 dizaynı təsdiqlənib; implementasiya Phase 6 qəbulundan sonra |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
 
@@ -225,9 +226,9 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
-Prioritet ardıcıllıq: P5.18 texniki yoxlaması və Layihə Rəhbərinin Phase 5
-qəbulu, sonra Phase 6 Google Sheets, sonra Phase 7 panel və əl ilə yoxlama.
-Phase 8–12 bu işlərin əhatəsinə daxil deyil.
+Prioritet ardıcıllıq: Phase 5 qəbul edilib; indi Phase 6 Google Sheets real
+inteqrasiyası və qəbulu tamamlanmalıdır. Sonra Yunis Phase 7 Dashboard & Manual
+Review implementasiyasını aparacaq. Phase 8–12 ayrıca icazəyədək əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 
