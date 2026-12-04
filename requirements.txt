@@ -8,5 +8,9 @@ fastapi==0.165.0
 uvicorn==0.54.0
 httpx==0.29.0
 
+# Phase 6: service-account auth and Google Drive/Sheets REST clients
+google-auth==2.63.2
+google-api-python-client==2.202.0
+
 # Development / testing
 pytest==9.2.0

@@ -1,18 +1,18 @@
 # Project Status — Event Management Agent
 
-**Single source of truth for execution status.** Updated 2026-12-04 after the
-Project Lead's formal Phase 5 acceptance. It distinguishes implementation
-evidence, integration status, and remaining live verification.
+**Single source of truth for execution status.** Updated 2026-12-04 after
+live Google Drive/Sheets verification and controlled synchronization. This file
+distinguishes implementation evidence from formal Project Lead acceptance.
 
 ## Current snapshot
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` commit `7a35d8533f47c9a81b374fe3e606f3e95b059533` (2026-12-01); P5.18 work is isolated in `codex/p5-acceptance`. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 22 commits ahead / 0 behind; `main` was integrated into the Phase 6 branch by merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
-| Phase 5 acceptance | **Accepted by the Project Lead on 2026-12-04.** P5.18 technical verification is complete; live OpenAI behavior/model accuracy remains unverified. Issue #25 is closed after the acceptance PR merge. |
-| Phase 6 | Implementation is in PR #60. Offline tests pass (850 passed, 9 skipped); real Google connection/sync is **not verified** and remains an acceptance blocker. |
-| Phase 7 | Design approved in PR #61; implementation Issues #35–#42 assigned to YunisSadig. Coding starts only after Phase 6 is accepted and merged. Current review queue remains read-only. |
+| Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
+| Phase 6 | Service-account integration, read-only preflight, and fingerprint-confirmed sync are implemented. Live preflight succeeded against `EventRSVP Responses` / `Лист1`; the Project Lead approved and completed the seven-row write (7 new, 0 updated). Follow-up preview recognized all 7 IDs and planned no inserts. PR #60 is being finalized for merge. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. The Project Lead has authorized Yunis to begin Issues #36–#42 immediately after PR #60 merges into `main`; do not start before that merge. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -34,6 +34,31 @@ current results.
 | Streamlit start using API and disposable database | Passed: local server started and `/_stcore/health` returned HTTP 200 / `ok` |
 | Demo CLI using a separate disposable database and no OpenAI credentials | Ran safely: 10 emails, 1 content duplicate, 9 `FAILED`, exit code 1 as expected without model credentials; no real OpenAI request |
 | Live OpenAI smoke test | Not run; mocks/fixtures are not live verification |
+
+## Phase 6 verification record
+
+| Check | Result |
+|-------|--------|
+| Full Phase 5 + Phase 6 pytest suite (historical tested snapshot) | 850 passed, 9 skipped in 85.59s; live OpenAI checks skipped (credentials not configured) |
+| Phase 6/config targeted tests (historical tested snapshot) | 28 passed |
+| `pip check` | Passed on historical tested snapshot |
+| `git diff --check` | Passed on historical tested snapshot |
+| Secret scan | Gitleaks 8.30.1: no findings in all non-ignored project files or 103 Git commits; an initial whole-directory scan matched ignored `.venv` examples only |
+| FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
+| GitHub Actions run #6 (current pre-rebase head `f63bd488db0dba6314c9f65039b2a3a1fdab3b7f`) | Passed: 850 passed, 9 skipped; `pip check` clean. Nine live OpenAI tests intentionally skipped. |
+| Live Google read-only preflight (2026-12-04) | Passed: `EventRSVP Responses`, worksheet `Лист1` (ID 0); initially empty, 0 keyed rows; no write by preflight. |
+| Live Google controlled sync (2026-12-04) | Project Lead approved fingerprint `f5e503d9f14f1aeffe1b8768de60984455fa065b7ff2c94958daf2a9ce1d64a8`; 7 new rows (`ORG-001`–`ORG-007`), 0 updated. |
+| Post-write preview (2026-12-04) | 0 new / 7 updates; only `Son sinxronizasiya` differed for each row; stable IDs were recognized and no duplicate inserts were planned. No second write was performed. |
+
+The SQLite schema stayed at version 1. Google tests use fakes and temporary
+SQLite databases; they verify client construction and sync request behavior,
+including no append retry after a lost response, ID reconciliation, Shared
+Drive flags, and two-stage plan fingerprint validation. In addition, the live
+Google account and remote worksheet were verified on 2026-12-04: the read-only
+preflight succeeded, the Project Lead approved a seven-row plan, and the
+controlled sync wrote seven new rows. A subsequent preview found all seven
+Organization IDs and proposed no new inserts. PR #60 is the remaining merge
+step for formal Phase 6 integration into `main`.
 
 The repository test suite includes nine live OpenAI cases gated by
 `RUN_LIVE_OPENAI_TESTS=1` and configured credentials. The standard P5.18
@@ -67,24 +92,29 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Item | Status / impact |
 |------|-----------------|
 | OpenAI schema acceptance and model accuracy | Not established by fake-client tests; requires a successful live request for API behavior and a separate evaluation for accuracy. |
-| Google Drive/Sheets | Not implemented; Phase 6 needs service-account configuration and owner-provided folder/spreadsheet identifiers for real verification. |
+| Google Drive/Sheets | Live Service Account access and controlled seven-row write verified 2026-12-04. Credentials remain machine-local and are not committed. Timestamp-only updates appear in subsequent previews by design. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
-| CI / branch protection / public deployment | Not evidenced as configured; do not claim production readiness. |
+| CI | GitHub Actions run #16 on head `b0dd46947d937bdb120c270166e1129a1269d91a` completed successfully. Documentation update commits require their own final workflow result before merge. |
 | SQLite schema changes | Protected. Any proposed schema change requires a documented design and Project Lead approval. |
 | Email content | Untrusted. UI must continue to render it safely as plain text; AI output remains a proposal validated by backend code. |
 
 ## Roadmap and dependencies
 
-1. **Phase 5 accepted on 2026-12-04.** PR #59 integrated the P5.18 report and
-   formal acceptance record; live OpenAI behavior/model accuracy remains a
-   separately stated limitation, not a verified capability.
-2. **Phase 6:** PR #60 contains the implementation and offline verification.
-   It must be integrated onto the current `main`, then pass a real read-only
-   Google preflight and a controlled, explicitly confirmed sync before Phase 6
-   can be accepted. No credentials or external resource IDs belong in Git.
-3. **Phase 7:** design is approved in PR #61. YunisSadig owns Issues #35–#42
-   end-to-end. Implementation starts only after Phase 6 is accepted and merged.
+1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
+2. Phase 6 implementation, mock regression checks, and live Google acceptance
+   evidence are complete. PR #60 targets `main`; the branch is 25 commits ahead
+   and 0 behind, with current `main` integrated by merge commit
+   `611a2e94a9302254f00ed917e9aa3cab5156afed`. GitHub Actions run #16 passed on
+   head `b0dd46947d937bdb120c270166e1129a1269d91a`. On 2026-12-04 the live
+   preflight succeeded and the Project Lead approved a controlled write of
+   seven rows to `EventRSVP Responses` / `Лист1` (7 inserted, 0 updated).
+   A subsequent preview found all seven keys and planned timestamp-only
+   updates. Documentation and PR evidence are updated; merge PR #60. The
+   Project Lead has authorized Yunis to start Phase 7 immediately after merge.
+3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
+   Implementation Issues #36–#42 remain blocked until Phase 6 is formally
+   accepted and merged into `main`, followed by Project Lead start approval.
 4. Phases 8–12 remain outside the current execution authorization.
 
 The past Sprint 3 and Sprint 4 deadlines do not establish an overall project
@@ -101,10 +131,15 @@ completion percentage. Do not infer project completion from closed issues.
   startup checks returned healthy results using temporary databases. The demo
   CLI no-credential safety run ended with 9 `FAILED`, 1 content duplicate,
   and expected exit code 1. Live OpenAI was not verified.
+- **2026-12-03 — Phase 6 P2 hardening:** 850 passed / 9 skipped in the full
+  suite; 28 targeted Google tests passed; pip check and diff check passed;
+  Gitleaks 8.30.1 found no secrets in non-ignored project files or 103 commits.
+  No live Google request/write was made, and no OpenAI test was enabled.
 
 ## Acceptance boundary
 
-**Formal Phase 5 acceptance was granted by the Project Lead on 2026-12-04.**
-The accepted scope is the implemented Phase 5 workflow plus the P5.18 offline
-verification record. This does not claim live OpenAI model accuracy, Google
-integration, production readiness, or authentication.
+Phase 5 has been formally accepted; its historical P5.18 verification record
+remains unchanged. Phase 6 live Google verification is complete: the preflight
+and controlled seven-row sync succeeded. Formal Phase 6 integration is pending
+PR #60 merge into `main`. The Project Lead has authorized Phase 7 to start
+immediately after that merge; no Phase 7 implementation is authorized before it.
