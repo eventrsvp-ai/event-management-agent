@@ -5,12 +5,13 @@ sistem. Təşkilat iştirakı təsdiqlədikdə nümayəndələrin adı, soyadı,
 təşkilatı, vəzifəsi və məktubda açıq yazılmış digər məlumatlar çıxarılır;
 imtina etdikdə imtina (səbəbi yazılıbsa, səbəbi ilə) qeydə alınır. Nəticələrin
 yekun təyinatı Google Drive-dakı müəyyən qovluqda saxlanan Google Sheets
-cədvəlidir; Phase 6 sinxronizasiya kodu hazırlanıb, lakin real Google bağlantısı hələ təsdiqlənməyib.
+cədvəlidir; Phase 6 real Google bağlantısı və yeddi təşkilatın ilkin sinxronizasiyası 2026-12-04 tarixində uğurla yoxlanılıb.
 
-> **Cari vəziyyət (2026-12-04):** Phase 5 rəsmi qəbul edilib və PR #59 `main`-ə
-> birləşdirilib. Phase 6 Google Sheets kodu mock testlərindən keçib; real Google
-> bağlantısı və sinxronizasiya hələ yoxlanılmayıb. Phase 7 manual-review dizaynı
-> təsdiqlənib; implementasiya Phase 6 qəbulundan sonra başlayacaq. Ətraflı:
+> **Cari vəziyyət (2026-12-04):** Phase 5 rəsmi qəbul edilib (PR #59). Phase 6
+> real Google preflight və təsdiqlənmiş sinxronizasiya ilə yoxlanılıb: `EventRSVP
+> Responses` cədvəlinə 7 təşkilat yazılıb. PR #60 formal merge üçün hazırlanır.
+> Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 merge-dən və
+> Project Lead-in start təsdiqindən sonra başlayır. Ətraflı:
 > [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 
 ## 1. Hazırkı imkanlar
@@ -22,7 +23,7 @@ cədvəlidir; Phase 6 sinxronizasiya kodu hazırlanıb, lakin real Google bağla
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
 | Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
-| Google Drive / Sheets | 🟡 Service-account sinxronizasiya CLI-si və mock testləri tətbiq edilib; real Google bağlantısı konfiqurasiya gözləyir |
+| Google Drive / Sheets | ✅ Real Google bağlantısı yoxlanılıb; 7 təşkilat uğurla yazılıb; PR #60 merge mərhələsindədir |
 | Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 qəbulundan sonra |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
@@ -63,7 +64,8 @@ python -m app.sync_sheets  ─► current response rows ─► Google Drive/Shee
 
 Tətbiq edilmiş: Phase 5 emal axını (`app/agent/`), demo CLI, Phase 6 Google
 Sheets service-account sync CLI (`app/sheets.py`, `app.sync_sheets`). Real
-Google credentials/IDs are not configured. Phase 9 Gmail remains planned. Ətraflı:
+Google connection and the first seven-row write were verified on 2026-12-04;
+credentials remain local and are not committed. Phase 9 Gmail remains planned. Ətraflı:
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 4. Qovluq strukturu
@@ -141,8 +143,8 @@ qorunan lokal qovluqda saxlayın. Zərurət olduqda repozitoriyanın kökündək
 Faylın məzmununu chat-a göndərməyin və Git-ə əlavə etməyin. `GOOGLE_SERVICE_ACCOUNT_FILE`
 yalnız lokal fayl yolunu, `GOOGLE_DRIVE_FOLDER_ID` təyin edilmiş Drive qovluğunu,
 `GOOGLE_SHEET_ID` isə spreadsheet-i göstərir. Real yoxlama üçün Project Lead bu
-üç dəyəri ayrıca təqdim etməlidir. Əvvəlcə DB-dən asılı olmayan, yalnız oxuyan
-preflight-i başladın:
+üç dəyər Project Lead-in lokal `.env`-ində konfiqurasiya olunmalıdır. Əvvəlcə
+DB-dən asılı olmayan, yalnız oxuyan preflight-i başladın:
 
 ```powershell
 .venv\Scripts\python.exe -m app.check_sheets
@@ -174,9 +176,8 @@ sinxronizasiyada SQLite dəyərləri həmin sahələrdə manual düzəlişləri 
 Yeni sətir əlavə sorğusu avtomatik təkrar edilmir; cavab itərsə növbəti preview
 mövcud Organization ID-ni tapır və sətiri yeniləmə kimi planlaşdırır. Qalan
 sətirlər/sütunlar silinmir; SQLite tarixçəsi dəyişmir. Yalnız bir
-sinxronizasiyanı eyni anda başladın. Credentials və IDs olmadığı üçün real
-Live Google bağlantısı və sinxronizasiya hələ yoxlanılmayıb; credentials və
-resource ID-lər təqdim edilməyib.
+sinxronizasiyanı eyni anda başladın. Real Google preflight və yeddi sətirlik ilk sinxronizasiya 2026-12-04 tarixində
+uğurla tamamlanıb. Service Account JSON və `.env` yalnız lokal mühitdə saxlanılır.
 
 ## 7. Bazanın hazırlanması
 
@@ -254,7 +255,7 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 - **Swagger UI və ReDoc** öz JavaScript/CSS fayllarını internetdəki CDN-dən yükləyir — **internet bağlantısı tələb olunur** (`/openapi.json` internetsiz də işləyir).
 - **API və Streamlit yalnız `127.0.0.1`-ə (localhost) bağlanır** — yalnız lokal inkişaf üçün.
 - **Autentifikasiya (Login / Sign Up) həyata keçirilməyib.** Sistemi lokal kompüterdən kənara açmazdan əvvəl autentifikasiya layihələndirilməli və təsdiqlənməlidir.
-- Google Drive / Sheets kodu Phase 6-da tətbiq edilib, lakin real hesabla yoxlanılmayıb. Gmail Phase 9, tam manual-review paneli isə Phase 7 əhatəsindədir.
+- Google Drive / Sheets inteqrasiyası 2026-12-04 tarixində real hesabla yoxlanılıb və 7 sətir sinxronizasiya edilib. Gmail Phase 9, tam manual-review paneli isə Phase 7 əhatəsindədir.
 
 ## 13. Məxfilik və təhlükəsizlik
 
@@ -278,11 +279,11 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
 
-Phase 5 rəsmi qəbul edilib (PR #59, Issue #25 bağlanıb). Phase 6 mock-verified
-şəkildə hazırlanıb; PR #60 real Google bağlantısı və sinxronizasiya yoxlamasını
-gözləyir. Phase 7 manual-review dizaynı PR #61-də təsdiqlənib; implementasiya
-Phase 6 qəbulundan və ayrıca başlanğıc təsdiqindən sonra mümkündür. Phase 8–12
-hazırkı əhatəyə daxil deyil.
+Phase 5 rəsmi qəbul edilib (PR #59, Issue #25 bağlanıb). Phase 6 real Google
+preflight və 7 təşkilatın sinxronizasiyası ilə 2026-12-04 tarixində yoxlanılıb;
+PR #60 `main`-ə merge üçün hazırlanır. Phase 7 manual-review dizaynı PR #61-də
+təsdiqlənib; implementasiya Phase 6 merge-dən və Project Lead-in açıq start
+təsdiqindən sonra başlayır. Phase 8–12 hazırkı əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 
