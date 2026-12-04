@@ -1,9 +1,10 @@
 # Phase 7 — Manual Review and Dashboard Implementation Plan
 
-**Status:** Design approved. The Project Lead has authorized Yunis to begin
-Phase 7 implementation immediately after PR #60 (Phase 6) merges into `main`.
-Do not begin implementation before that merge. Phase 6 live Google preflight and
-the controlled seven-row sync were verified on 2026-12-04.
+**Status:** Authorized to start. PR #60 (Phase 6) merged into `main` on
+2026-12-04 (merge commit `0ecdfb8d301cb6067d92f8f18e57d8a6c72d6824`). The
+Project Lead has authorized Yunis to begin Issues #36–#42 now under this
+approved design. Phase 6 live Google preflight and controlled seven-row sync
+were verified on 2026-12-04.
 
 ## Goal
 
