@@ -1,11 +1,13 @@
 # Komanda iş qaydaları — Tədbir İdarəetmə Agenti
 
 Bu sənəd komandanın repozitoriyada təhlükəsiz və ardıcıl işləməsi üçün
-qaydaları təsvir edir. Phase 5–7 əsas implementasiyasına Layihə Rəhbəri
-Codex ilə rəhbərlik edir. Digər üzvlər uyğun olduqda review və dəstək verə
-bilərlər, lakin onların mövcudluğu əsas iş axınının kritik asılılığı deyil.
-Cari sıra: P5.18, Phase 6, sonra Phase 7 planının Layihə Rəhbərinə təqdimatı.
-Phase 8–12 ayrıca təsdiqədək bu icra əhatəsinə daxil deyil.
+qaydaları təsvir edir. Layihə Rəhbəri ümumi arxitektura, fazalararası
+inteqrasiya və yekun qəbul üçün cavabdehdir. Hər fazanın bir əsas sahibi olur
+və həmin şəxs fazanı kod, test, sənədləşdirmə və hesabat daxil olmaqla
+başdan sona çatdırır.
+Cari sıra: Phase 5 qəbul edilib; Phase 6 inteqrasiya və real Google yoxlaması
+gözləyir; sonra YunisSadig Phase 7-ni (#35–#42) icra edəcək. Phase 8–12 ayrıca
+təsdiqədək bu icra əhatəsinə daxil deyil.
 
 > **Vacib:** bu qaydalar tövsiyədir. GitHub-da branch protection, CI və
 > əməkdaşların dəvəti hələ qurulmayıb — bunları layihə sahibi edir.
@@ -201,10 +203,15 @@ git merge origin/main
 
 `PROJECT_STATUS.md`-ə yalnız yoxlanılmış faktlar yazılır.
 
-## 14. Mərhələ sərhədləri və sahibin təsdiqi
+## 14. Mərhələ sahibliyi və qəbul
 
-- Növbəti mərhələnin funksionallığı əvvəlcədən həyata keçirilmir.
-- Mərhələ "tamamlandı" yalnız sahibin qəbulundan sonra yazılır.
-- Paralel hazırlıq işləri (məs. dizayn, testlərin planı) yalnız sahibin
-  icazəsi ilə aparılır; ilkin layihə qaydası "bir dəfədə bir mərhələ"dir.
+- Hər fazanın bir əsas sahibi təyin olunur. Sahib həmin fazanın tam nəticəsinə
+  cavabdehdir: analiz, implementasiya, testlər, sənədlər və yekun hesabat.
+- Layihə Rəhbəri arxitektura və fazalararası uyğunluğu yoxlayır, riskli
+  dəyişiklikləri təsdiqləyir və fazanı rəsmi qəbul edir.
+- Növbəti fazanın implementasiyası əvvəlki faza `main`-ə inteqrasiya olunub
+  qəbul edildikdən sonra başlayır. Dizayn və hazırlıq işi yalnız açıq icazə
+  ilə əvvəlcədən aparıla bilər.
+- Mövcud issue və sənədlərdə köhnə icra ardıcıllığı varsa, `PROJECT_STATUS.md`
+  yeganə cari status mənbəyidir.
 - Arxitektura ilə ziddiyyət aşkar olunarsa — dayanın və issue açın.
