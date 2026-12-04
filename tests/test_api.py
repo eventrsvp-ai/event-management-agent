@@ -60,6 +60,7 @@ def test_openapi_document(client):
         "/api/v1/demo/emails/{provider_message_id}": {"get"},
         "/api/v1/analyze": {"post"},
         "/api/v1/responses": {"get"},
+        "/api/v1/responses/export.csv": {"get"},
         "/api/v1/responses/{organization_id}": {"get"},
         "/api/v1/emails": {"get"},
         "/api/v1/emails/{email_id}": {"get"},

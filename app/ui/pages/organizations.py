@@ -1,9 +1,12 @@
-"""Təşkilatlar — dəvət olunmuş təşkilatlar və onların cari cavab statusu (API vasitəsilə).
+"""Təşkilatlar — idarəetmə paneli: dəvət olunmuş təşkilatlar və cari cavab statusu (API vasitəsilə).
 
 Statuslar və nümayəndələr yalnız `/api/v1/responses` cavabından götürülür; cavabı olmayan
-təşkilat "Cavab gözlənilir" kimi göstərilir. Məktubdan gələn mətn (adlar, vəzifələr, imtina
+təşkilat "Cavab gözlənilir" kimi göstərilir (status deyil, göstərmə etiketi). Phase 7 (#37):
+status sayları, axtarış və filtrlər, iştirakçılar cədvəlinin CSV ixracı. Məktubdan gələn mətn (adlar, vəzifələr, imtina
 səbəbi, sitatlar) yalnız cədvəldə və ya `st.text` ilə göstərilir — Markdown kimi render olunmur.
 """
+
+from datetime import datetime
 
 import streamlit as st
 
@@ -18,13 +21,44 @@ COLUMN_CONFIG = {
     "Nümayəndə": st.column_config.NumberColumn("Nümayəndə", width="small",
                                                help="Cari cavabda adı çəkilən nümayəndələrin sayı"),
     "Əl ilə yoxlama": st.column_config.CheckboxColumn("Əl ilə yoxlama", width="small"),
+    "Nümayəndələr": st.column_config.TextColumn("Nümayəndələr", width="large"),
+    "Səbəblər": st.column_config.TextColumn("Səbəblər", width="medium"),
     "Dəvət ünvanı": st.column_config.TextColumn("Dəvət ünvanı", width="medium"),
+    "Son məktub": st.column_config.TextColumn("Son məktub", width="medium"),
     "Yenilənib": st.column_config.TextColumn("Yenilənib", width="medium"),
 }
 PARTICIPATING = {"CONFIRMED", "PARTIAL"}
+STATUS_FILTER_OPTIONS = [label for label, _ in labels.RESPONSE_STATUSES.values()] + \
+    [labels.NO_RESPONSE[0]]
+EXPORT_FILE_NAME = "tedbir-istirakcilar.csv"
 
 
-def _table_rows(organizations: list[dict], responses: dict[str, dict]) -> list[dict]:
+def _representatives_text(response: dict | None) -> str:
+    if not response:
+        return "—"
+    names = []
+    for rep in response["representatives"]:
+        name = " ".join(part for part in (rep["first_name"], rep["last_name"]) if part) or "—"
+        names.append(f"{name} ({rep['position']})" if rep["position"] else name)
+    return "; ".join(names) or "—"
+
+
+def _last_email_dates(emails: list[dict]) -> dict[str, str]:
+    """Latest received email per matched organization, compared as instants."""
+    latest: dict[str, str] = {}
+    for item in emails:
+        org = item["matched_organization_id"]
+        if org is None:
+            continue
+        if org not in latest or (datetime.fromisoformat(item["received_at"])
+                                 > datetime.fromisoformat(latest[org])):
+            latest[org] = item["received_at"]
+    return latest
+
+
+def _table_rows(organizations: list[dict], responses: dict[str, dict],
+                last_emails: dict[str, str] | None = None) -> list[dict]:
+    last_emails = last_emails or {}
     rows = []
     for org in organizations:
         response = responses.get(org["organization_id"])
@@ -33,11 +67,30 @@ def _table_rows(organizations: list[dict], responses: dict[str, dict]) -> list[d
             "Təşkilat": org["organization_name"],
             "Status": labels.response_status(response["status"] if response else None)[0],
             "Nümayəndə": len(response["representatives"]) if response else None,
+            "Nümayəndələr": _representatives_text(response),
             "Əl ilə yoxlama": bool(response and response["needs_manual_review"]),
+            "Səbəblər": labels.review_reasons(response["review_reasons"]) if response else "—",
             "Dəvət ünvanı": org["invited_contact_email"],
+            "Son məktub": labels.timestamp(last_emails.get(org["organization_id"])),
             "Yenilənib": labels.timestamp(response["updated_at"]) if response else "—",
         })
     return rows
+
+
+def _filter_rows(rows: list[dict], text: str, statuses: list[str], review_only: bool) -> list[dict]:
+    needle = " ".join(text.casefold().split())
+    result = []
+    for row in rows:
+        haystack = " ".join(str(row[key]) for key in
+                            ("ID", "Təşkilat", "Nümayəndələr", "Dəvət ünvanı", "Səbəblər")).casefold()
+        if needle and needle not in " ".join(haystack.split()):
+            continue
+        if statuses and row["Status"] not in statuses:
+            continue
+        if review_only and not row["Əl ilə yoxlama"]:
+            continue
+        result.append(row)
+    return result
 
 
 def _show_response_detail(organization_id: str) -> None:
@@ -144,8 +197,36 @@ else:
     col4.metric("Əl ilə yoxlama", sum(r["needs_manual_review"] for r in current.values()),
                 icon=":material/flag:", border=True)
 
-    st.dataframe(_table_rows(items, current), hide_index=True, width="stretch",
-                 column_config=COLUMN_CONFIG)
+    by_status = {code: sum(r["status"] == code for r in current.values())
+                 for code in labels.RESPONSE_STATUSES}
+    status_cols = st.columns(5)
+    for col, code in zip(status_cols, labels.RESPONSE_STATUSES):
+        col.metric(labels.response_status(code)[0], by_status[code], border=True)
+    status_cols[4].metric(labels.NO_RESPONSE[0], len(items) - len(current), border=True,
+                          help="Cavabı hələ emal edilməmiş təşkilatlar (status deyil).")
+
+    emails = api_client.list_emails()
+    rows = _table_rows(items, current, _last_email_dates(emails.data["items"]) if emails.ok else {})
+
+    st.subheader("İştirakçılar cədvəli")
+    filters = st.columns([3, 3, 2])
+    search = filters[0].text_input("Axtarış", placeholder="Təşkilat, nümayəndə, vəzifə, səbəb…")
+    statuses = filters[1].multiselect("Status", STATUS_FILTER_OPTIONS, placeholder="Hamısı")
+    review_only = filters[2].checkbox("Yalnız əl ilə yoxlama")
+    shown = _filter_rows(rows, search, statuses, review_only)
+    st.caption(f"Göstərilir: {len(shown)} / {len(rows)}")
+    if shown:
+        st.dataframe(shown, hide_index=True, width="stretch", column_config=COLUMN_CONFIG)
+    else:
+        empty_state("Filtrlərə uyğun təşkilat yoxdur.")
+
+    csv_file = api_client.export_responses_csv()
+    if csv_file.ok:
+        st.download_button("CSV kimi yüklə", data=csv_file.data, file_name=EXPORT_FILE_NAME,
+                           mime="text/csv", icon=":material/download:",
+                           help="Hər dəvət olunmuş təşkilat üçün bir sətir (Excel üçün UTF-8).")
+    else:
+        show_api_error("CSV faylı hazırlanmadı: " + csv_file.error)
 
     st.subheader("Cavabın təfərrüatları")
     names = {item["organization_id"]: item["organization_name"] for item in items}

@@ -3,8 +3,9 @@
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
-from app import db
+from app import db, export
 from app.agent import review
 from app.api.dependencies import get_db
 from app.api.schemas.common import ErrorResponse, error_body
@@ -96,6 +97,29 @@ def list_responses(
     )
     items = [ResponseCurrent.model_validate(row) for row in rows]
     return ResponseList(total=len(items), items=items)
+
+
+EXPORT_FILENAME = "tedbir-istirakcilar.csv"
+
+
+# Registered before /responses/{organization_id} so "export.csv" is never read as an ID.
+@router.get(
+    "/responses/export.csv",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {}}, "description": "UTF-8 (BOM) CSV faylı."},
+               **_DB_ERRORS},
+    summary="İştirakçılar cədvəli (CSV)",
+    description="Hər dəvət olunmuş təşkilat üçün bir sətir; cavabı olmayan təşkilat "
+                "«Cavab gözlənilir» kimi göstərilir. Formula kimi oxuna biləcək xanalar "
+                "qabağına `'` əlavə edilməklə qorunur. Məktub mətni daxil edilmir.",
+)
+def export_responses(conn: sqlite3.Connection = Depends(get_db)) -> Response:
+    return Response(
+        content=export.participants_csv(conn).encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{EXPORT_FILENAME}"',
+                 "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get(

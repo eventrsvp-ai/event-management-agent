@@ -75,8 +75,14 @@ def _add_failed_email(db_path):
 def ui_via_api(client, monkeypatch):
     """Route every UI API call to the in-process FastAPI app (bootstrapped temp DB)."""
     original = api_client.get_json
+    original_bytes = api_client.get_bytes
+    original_post = api_client.post_json
     monkeypatch.setattr(api_client, "get_json",
                         lambda path, client=None: original(path, client=test_client))
+    monkeypatch.setattr(api_client, "get_bytes",
+                        lambda path, client=None: original_bytes(path, client=test_client))
+    monkeypatch.setattr(api_client, "post_json",
+                        lambda path, body, client=None: original_post(path, body, client=test_client))
     test_client = client
     return client
 

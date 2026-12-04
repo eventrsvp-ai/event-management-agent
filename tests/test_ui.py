@@ -22,7 +22,10 @@ MAIN = str(ROOT / "app" / "main.py")
 def ui_via_api(client, monkeypatch):
     """Route every UI API call to the in-process FastAPI app (bootstrapped temp DB)."""
     original = api_client.get_json
+    original_bytes = api_client.get_bytes
     monkeypatch.setattr(api_client, "get_json", lambda path, client=None: original(path, client=client_))
+    monkeypatch.setattr(api_client, "get_bytes",
+                        lambda path, client=None: original_bytes(path, client=client_))
     client_ = client
     return client
 
@@ -77,8 +80,9 @@ def test_organizations_page_shows_seven_rows(ui_via_api):
     assert at.header[0].value == "Təşkilatlar"
     frame = at.dataframe[0].value
     assert len(frame) == 7
-    assert list(frame.columns) == ["ID", "Təşkilat", "Status", "Nümayəndə", "Əl ilə yoxlama",
-                                   "Dəvət ünvanı", "Yenilənib"]
+    assert list(frame.columns) == ["ID", "Təşkilat", "Status", "Nümayəndə", "Nümayəndələr",
+                                   "Əl ilə yoxlama", "Səbəblər", "Dəvət ünvanı", "Son məktub",
+                                   "Yenilənib"]
     # nothing has been processed: every organization is still waiting for a reply
     assert set(frame["Status"]) == {"Cavab gözlənilir"}
     assert not frame["Əl ilə yoxlama"].any()
