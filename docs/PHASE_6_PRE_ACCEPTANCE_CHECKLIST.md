@@ -9,7 +9,7 @@
 - Phase 6 code is implemented and mock-verified in PR #60.
 - Recorded Phase 6 regression: 850 passed, 9 skipped; 28 targeted Google tests passed.
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
-- PR #60 is open as Draft and targets `main`. The latest `main` has been integrated into the Phase 6 branch with merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`; compare now reports 22 commits ahead and 0 behind. This is a merge-based sync, not a rebase.
+- PR #60 is open, marked Ready for review, and targets `main`. The latest `main` is integrated into the Phase 6 branch with merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`; compare reports 33 commits ahead and 0 behind. This is a merge-based sync, not a rebase.
 - GitHub Actions run #6 on the latest checked head completed successfully: 850 passed, 9 skipped; `pip check` reported no broken requirements. The nine skips are the live OpenAI tests, which were intentionally disabled.
 - Live Google preflight succeeded on 2026-12-04 against `EventRSVP Responses` / `Лист1` (worksheet ID 0). The Project Lead reviewed and approved the seven-row plan; controlled sync completed with 7 inserts and 0 updates. A follow-up preview recognized all seven Organization IDs and planned 0 new / 7 timestamp-only updates.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
@@ -23,9 +23,11 @@
 - [ ] Run a secret scan against tracked files and Git history. Never print or commit credentials.
 - [x] GitHub Actions full regression on the pre-merge head: 850 passed, 9 skipped; `pip check` clean.
 - [x] GitHub Actions run #16 passed on the merge-synced code head `b0dd46947d937bdb120c270166e1129a1269d91a` (full regression and `pip check`).
-- [ ] GitHub Actions must pass again on the final documentation-updated head before merge. The branch was merge-synced with `main`, not rebased.
+- [ ] GitHub Actions run #30 (final docs-updated head) must complete successfully before merge. The branch was merge-synced with `main`, not rebased.
 - [ ] Run `pip check` and `git diff --check`.
-- [ ] Update the PR description and report with the fresh commit SHA and actual test output.
+- [x] Update the PR description and acceptance report with live verification evidence; the final head SHA and run result are recorded before merge.
+
+Branch sync with `main` has already been completed using merge commit `611a2e94a9302254f00ed917e9aa3cab5156afed`. Do not rebase or force-push this shared branch. For any further inspection, use read-only status/compare commands.
 
 Suggested PowerShell commands from the repository root:
 
@@ -33,10 +35,11 @@ Suggested PowerShell commands from the repository root:
 git fetch origin
 git status --short
 git switch feature/phase-6-google-sheets-sync
-git rebase origin/main
+git log -1 --oneline
+git diff --check
 ```
 
-After resolving any conflicts:
+No rebase is required; the branch already contains a merge from `main`.
 
 ```powershell
 $env:RUN_LIVE_OPENAI_TESTS = "0"
@@ -93,13 +96,14 @@ The current implementation exports organizations with a stored response only. Or
 
 ## Phase 6 formal acceptance criteria
 
-- [x] Branch is synchronized with current `main` (25 ahead / 0 behind; merge-based sync, no rebase).
+- [x] Branch is synchronized with current `main` (33 ahead / 0 behind; merge-based sync, no rebase).
 - [x] Full regression and dependency check passed in GitHub Actions run #16 on the code head; the final docs-updated head still needs its CI result.
-- [ ] Final GitHub Actions regression workflow passes on the documentation-updated head.
+- [ ] Final GitHub Actions regression workflow run #30 passes on the documentation-updated head.
 - [x] Read-only Google preflight succeeded against the designated folder and spreadsheet.
 - [x] Preview was reviewed and matched the approved sheet contract (7 INSERT, 0 UPDATE).
 - [x] Controlled sync was explicitly approved, executed (7 inserted, 0 updated), and followed by a read preview confirming all 7 stable IDs.
-- [ ] PR #60 is marked ready and merged into `main`.
+- [x] PR #60 is marked Ready for review.
+- [ ] PR #60 is merged into `main`.
 - [x] `docs/PROJECT_STATUS.md` and `docs/PHASE_6_ACCEPTANCE_REPORT.md` record the live evidence and remaining limitations.
 
 ## Phase 7 start gate
