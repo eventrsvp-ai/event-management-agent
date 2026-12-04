@@ -8,7 +8,7 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`, but its head still needs rebasing: compare reports 6 commits ahead and 11 behind. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`, but its head still needs rebasing: compare reports 12 commits ahead and 11 behind (checked 2026-12-04); the head needs rebasing. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
 | Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. |
@@ -90,7 +90,7 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 | Google Drive/Sheets | Mock-verified implementation only. Owner-provided credentials, folder ID and spreadsheet ID are needed for live verification. |
 | Manual review actions | Not implemented; Phase 7 must define approved workflows and version semantics before write endpoints. |
 | Authentication / authorization | None; do not expose beyond loopback without an approved security design. |
-| CI / branch protection / public deployment | Not evidenced as configured; do not claim production readiness. |
+| CI | A Python 3.13 GitHub Actions regression workflow has been added on the Phase 6 branch; no run is yet recorded for the latest head. Branch protection and public deployment are not evidenced. |
 | SQLite schema changes | Protected. Any proposed schema change requires a documented design and Project Lead approval. |
 | Email content | Untrusted. UI must continue to render it safely as plain text; AI output remains a proposal validated by backend code. |
 
@@ -98,7 +98,7 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
 2. Phase 6 implementation and mocked regression checks are prepared. PR #60
-   targets `main`, but its branch is 6 commits ahead / 11 behind and needs a
+   targets `main`, but its branch is 12 commits ahead / 11 behind and needs a
    clean rebase plus a fresh full regression run. Live Google access and sync
    remain unverified until the local service-account file, Drive Folder ID,
    and Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
