@@ -8,7 +8,7 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 
 | Item | Verified status |
 |------|-----------------|
-| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 15 commits ahead / 11 behind and the branch is diverged. |
+| Repository base | `main` currently at `7ffeeb57c5d24622f49634b4e1d1bcfef15c3fe2` (checked 2026-12-04). Phase 6 PR #60 targets `main`; latest compare is 17 commits ahead / 11 behind and the branch is diverged. |
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
 | Phase 6 | Service-account config, SQLite projection, Drive compatibility, read-only preflight, append retry safety, and two-stage fingerprint-confirmed Sheets CLI implemented; live Google access and data write remain unverified pending credentials and IDs. PR #60 remains Draft and unmerged. |
@@ -45,7 +45,7 @@ current results.
 | `git diff --check` | Passed on historical tested snapshot |
 | Secret scan | Gitleaks 8.30.1: no findings in all non-ignored project files or 103 Git commits; an initial whole-directory scan matched ignored `.venv` examples only |
 | FastAPI / Streamlit | Health checks succeeded on temporary DB at loopback ports 18765 / 18766 |
-| Latest-head CI | No workflow run recorded for current head `41f52ef12b24f348fe5b2bebddf83c95950c118f` |
+| GitHub Actions run #6 (current pre-rebase head `f63bd488db0dba6314c9f65039b2a3a1fdab3b7f`) | Passed: 850 passed, 9 skipped; `pip check` clean. Nine live OpenAI tests intentionally skipped. |
 | Live Google | NOT VERIFIED — credentials and resource identifiers not provided; no live request or write made |
 
 The SQLite schema stayed at version 1. Google tests use fakes and temporary
@@ -99,8 +99,9 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
 
 1. Phase 5 is formally accepted: PR #59 is merged and Issue #25 is closed.
 2. Phase 6 implementation and mocked regression checks are prepared. PR #60
-   targets `main`, is 15 commits ahead / 11 behind, and needs a clean rebase
-   plus a fresh full regression run. Live Google access and sync remain
+   targets `main`, is 17 commits ahead / 11 behind, and needs a clean rebase
+   plus a fresh full regression run on the rebased head. The current pre-rebase
+   head passed GitHub Actions run #6 (850 passed / 9 skipped; pip check clean). Live Google access and sync remain
    unverified until the local service-account file, Drive Folder ID, and
    Spreadsheet ID are configured. Do not claim full Phase 6 acceptance
    without the read-only preflight and an explicitly approved controlled sync.
