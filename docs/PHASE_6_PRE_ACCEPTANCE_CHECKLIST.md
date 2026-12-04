@@ -9,8 +9,8 @@
 - Phase 6 code is implemented and mock-verified in PR #60.
 - Recorded Phase 6 regression: 850 passed, 9 skipped; 28 targeted Google tests passed.
 - The nine skipped tests are live OpenAI tests. No real OpenAI behavior or accuracy claim follows from the mock suite.
-- PR #60 is open as Draft and targets `main`. The latest compare reports 15 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
-- The latest head has no recorded GitHub Actions workflow run.
+- PR #60 is open as Draft and targets `main`. The latest compare reports 17 commits ahead and 11 behind; the head needs a clean rebase onto the latest `main`.
+- GitHub Actions run #6 on the latest checked head completed successfully: 850 passed, 9 skipped; `pip check` reported no broken requirements. The nine skips are the live OpenAI tests, which were intentionally disabled.
 - Live Google access has not been tested. No credentials, Drive Folder ID, or Spreadsheet ID are registered.
 - Phase 7 design is approved in PR #61; Issue #35 is closed. Issues #36–#42 remain gated by Phase 6 acceptance and a separate start approval.
 
@@ -21,7 +21,8 @@
 - [ ] Confirm the resulting PR diff contains only intended Phase 6 changes.
 - [ ] Confirm `.gitignore` ignores `/secrets/`; keep the service-account JSON outside the repository where possible.
 - [ ] Run a secret scan against tracked files and Git history. Never print or commit credentials.
-- [ ] Run the complete regression suite and targeted Google tests on the rebased head; confirm the GitHub Actions workflow reports success.
+- [x] GitHub Actions full regression on the current pre-rebase head: 850 passed, 9 skipped; `pip check` clean.
+- [ ] After rebasing onto current `main`, rerun the complete regression suite and targeted Google tests; confirm the workflow reports success on the rebased head.
 - [ ] Run `pip check` and `git diff --check`.
 - [ ] Update the PR description and report with the fresh commit SHA and actual test output.
 
@@ -91,7 +92,7 @@ The current implementation exports organizations with a stored response only. Or
 
 ## Phase 6 formal acceptance criteria
 
-- [ ] Clean rebase onto current `main`.
+- [ ] Clean rebase onto current `main` (current branch is 17 ahead / 11 behind).
 - [ ] Fresh full suite, targeted tests, dependency check, diff check, and secret scan pass.
 - [ ] GitHub Actions regression workflow passes on the final head.
 - [ ] Read-only Google preflight succeeds against the designated folder and spreadsheet.
