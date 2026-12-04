@@ -756,6 +756,55 @@ def list_emails(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def _text_matches(query: str | None, *values: Any) -> bool:
+    """Case-insensitive substring search (Unicode casefold, collapsed whitespace)."""
+    if query is None:
+        return True
+    needle = normalize_name(query)
+    return any(value is not None and needle in normalize_name(str(value)) for value in values)
+
+
+def search_emails(conn: sqlite3.Connection, *, query: str | None = None,
+                  processing_state: str | None = None, matched: bool | None = None,
+                  review_reason: str | None = None) -> list[dict[str, Any]]:
+    """Filter stored emails (P7.2, #36). Same fields and order as :func:`list_emails`.
+
+    ``query`` matches sender, subject or provider message ID. ``review_reason``
+    matches the current reasons of emails waiting in ``NEEDS_REVIEW``.
+    Bodies and fingerprints are never returned.
+    """
+    if processing_state is not None:
+        _require_choice(processing_state, PROCESSING_STATES, "processing_state")
+    if review_reason is not None:
+        _require_choice(review_reason, REVIEW_REASONS, "review_reason")
+    conditions, params = [], []
+    if processing_state is not None:
+        conditions.append("processing_state = ?")
+        params.append(processing_state)
+    if matched is not None:
+        conditions.append("matched_organization_id IS NOT NULL" if matched
+                          else "matched_organization_id IS NULL")
+    if review_reason is not None:
+        conditions.append("processing_state = 'NEEDS_REVIEW'")
+    where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
+    rows = conn.execute(
+        "SELECT id AS email_id, source, provider_message_id, rfc_message_id, thread_id, "
+        "sender_email_normalized AS sender_email, subject, received_at, duplicate_of_email_id, "
+        "matched_organization_id, match_method, processing_state "
+        f"FROM emails {where}ORDER BY julianday(received_at), id", params).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        if not _text_matches(query, item["sender_email"], item["subject"],
+                             item["provider_message_id"]):
+            continue
+        if review_reason is not None and review_reason not in get_pending_email_review_reasons(
+                conn, item["email_id"]):
+            continue
+        items.append(item)
+    return items
+
+
 def get_email_by_provider_id(conn: sqlite3.Connection, source: str,
                              provider_message_id: str) -> dict[str, Any] | None:
     return _row_to_dict(conn.execute(
@@ -1120,6 +1169,42 @@ def list_current_responses(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     ).fetchall()
     responses = []
     for row in rows:
+        response = get_current_response(conn, row["organization_id"])
+        if response is not None:
+            responses.append(response)
+    return responses
+
+
+def search_current_responses(conn: sqlite3.Connection, *, query: str | None = None,
+                             status: str | None = None, needs_review: bool | None = None,
+                             version_review: bool | None = None) -> list[dict[str, Any]]:
+    """Filter current responses (P7.2, #36). Same shape and order as :func:`list_current_responses`.
+
+    ``query`` matches the organization ID or name. ``needs_review`` filters on the
+    organization-level (aggregated) flag; ``version_review`` filters on the current
+    version's own reasons (review item Type A, PHASE_7 design §3).
+    """
+    if status is not None:
+        _require_choice(status, RESPONSE_STATUSES, "status")
+    conditions, params = ["r.current_version_id IS NOT NULL"], []
+    if status is not None:
+        conditions.append("v.status = ?")
+        params.append(status)
+    if needs_review is not None:
+        conditions.append("r.needs_manual_review = ?")
+        params.append(1 if needs_review else 0)
+    if version_review is not None:
+        conditions.append("v.needs_manual_review = ?")
+        params.append(1 if version_review else 0)
+    rows = conn.execute(
+        "SELECT r.organization_id, o.organization_name FROM responses r "
+        "JOIN organizations o ON o.organization_id = r.organization_id "
+        "JOIN response_versions v ON v.id = r.current_version_id "
+        f"WHERE {' AND '.join(conditions)} ORDER BY r.organization_id", params).fetchall()
+    responses = []
+    for row in rows:
+        if not _text_matches(query, row["organization_id"], row["organization_name"]):
+            continue
         response = get_current_response(conn, row["organization_id"])
         if response is not None:
             responses.append(response)
