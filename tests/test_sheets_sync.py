@@ -189,7 +189,7 @@ def test_sync_appends_then_updates_by_stable_id_without_duplicates(tmp_path):
         assert row[18] == REVIEW_REASON_LABELS["MISSING_REQUIRED_FIELD"]
         assert "PRIVATE EMAIL BODY" not in " ".join(map(str, row))
         assert conn.total_changes == changes_before_sync
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert sheets.spreadsheet.value_api.writes[-1][0] == "append"
 
         second = sync_current_responses(conn, settings=settings(), drive_service=FakeDrive(), sheets_service=sheets)

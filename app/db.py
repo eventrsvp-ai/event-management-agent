@@ -37,7 +37,7 @@ from app.config import load_settings
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ORGANIZATIONS_CSV = PROJECT_ROOT / "data" / "demo" / "organizations.csv"
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 1 -> 2: manual_resolutions (Phase 7, P7-8)
 BUSY_TIMEOUT_MS = 5000
 MAX_ERROR_LENGTH = 2000
 REDACTED = "[REDACTED]"
@@ -457,9 +457,49 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     """,
 )
 
+# Schema version 2 (Phase 7, P7-8): one additive, append-only table that records
+# "email E was applied by manual version V". Nothing existing is altered.
+SCHEMA_V2_STATEMENTS: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS manual_resolutions (
+      id                  INTEGER PRIMARY KEY,
+      email_id            INTEGER NOT NULL UNIQUE REFERENCES emails(id),
+      response_version_id INTEGER NOT NULL REFERENCES response_versions(id),
+      created_at          TEXT NOT NULL
+    ) STRICT
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_insert_rules
+    BEFORE INSERT ON manual_resolutions
+    BEGIN
+      SELECT RAISE(ABORT, 'a resolution must reference a manual response version')
+      WHERE (SELECT source FROM response_versions WHERE id = NEW.response_version_id) IS NOT 'manual';
+      SELECT RAISE(ABORT, 'the resolved email must be in NEEDS_REVIEW, not a duplicate, and matched to the version organization')
+      WHERE NOT EXISTS (
+        SELECT 1 FROM emails e
+        JOIN response_versions v ON v.id = NEW.response_version_id
+        JOIN responses r ON r.id = v.response_id
+        WHERE e.id = NEW.email_id
+          AND e.processing_state = 'NEEDS_REVIEW'
+          AND e.duplicate_of_email_id IS NULL
+          AND e.matched_organization_id = r.organization_id);
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_no_update
+    BEFORE UPDATE ON manual_resolutions
+    BEGIN SELECT RAISE(ABORT, 'manual resolutions are immutable'); END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_no_delete
+    BEFORE DELETE ON manual_resolutions
+    BEGIN SELECT RAISE(ABORT, 'manual resolutions cannot be deleted'); END
+    """,
+)
+
 EXPECTED_TABLES = (
     "organizations", "emails", "responses", "response_versions",
-    "representatives", "processing_logs",
+    "representatives", "processing_logs", "manual_resolutions",
 )
 
 
@@ -512,18 +552,25 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         raise
 
 
+SUPPORTED_SCHEMA_VERSIONS = (0, 1, SCHEMA_VERSION)
+
+
 def init_db(conn: sqlite3.Connection) -> None:
-    """Create the schema if needed. Safe to run repeatedly; never drops anything."""
+    """Create the schema if needed. Safe to run repeatedly; never drops anything.
+
+    Version 0 (new file) and version 1 (Phase 3-6 database) are upgraded to
+    version 2 by additive ``CREATE ... IF NOT EXISTS`` statements only.
+    """
     if sqlite3.sqlite_version_info < (3, 37, 0):
         raise DatabaseError(f"SQLite >= 3.37 required (found {sqlite3.sqlite_version})")
     with transaction(conn):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, SCHEMA_VERSION):
+        if version not in SUPPORTED_SCHEMA_VERSIONS:
             raise SchemaVersionError(
                 f"database schema version {version} is not supported (expected {SCHEMA_VERSION})")
-        for statement in SCHEMA_STATEMENTS:
+        for statement in SCHEMA_STATEMENTS + SCHEMA_V2_STATEMENTS:
             conn.execute(statement)
-        if version == 0:
+        if version != SCHEMA_VERSION:
             conn.execute(f"PRAGMA user_version = {int(SCHEMA_VERSION)}")
 
 
@@ -898,6 +945,44 @@ def get_processing_logs(conn: sqlite3.Connection, email_id: int) -> list[dict[st
         entry["ai_output"] = json.loads(entry["ai_output"]) if entry["ai_output"] else None
         logs.append(entry)
     return logs
+
+
+def review_entered_at(conn: sqlite3.Connection, email_id: int) -> str | None:
+    """Time of the email's latest STATE_CHANGE -> NEEDS_REVIEW log (None if never)."""
+    row = conn.execute(
+        "SELECT created_at FROM processing_logs WHERE email_id = ? AND step = 'STATE_CHANGE' "
+        "AND result = 'NEEDS_REVIEW' ORDER BY id DESC LIMIT 1", (email_id,)).fetchone()
+    return row[0] if row is not None else None
+
+
+# ---------------------------------------------------------------------------
+# Manual resolutions (schema v2, Phase 7)
+# ---------------------------------------------------------------------------
+
+def add_manual_resolution(conn: sqlite3.Connection, email_id: int, response_version_id: int) -> int:
+    """Record that ``email_id`` was applied by manual version ``response_version_id``.
+
+    Append-only and once per email (``email_id UNIQUE``). The insert trigger
+    checks the version is manual and belongs to the email's matched
+    organization, and that the email is still in NEEDS_REVIEW.
+    """
+    with transaction(conn):
+        cursor = conn.execute(
+            "INSERT INTO manual_resolutions (email_id, response_version_id, created_at) "
+            "VALUES (?, ?, ?)", (email_id, response_version_id, utc_now()))
+        return int(cursor.lastrowid)
+
+
+def get_manual_resolution(conn: sqlite3.Connection, email_id: int) -> dict[str, Any] | None:
+    return _row_to_dict(conn.execute(
+        "SELECT * FROM manual_resolutions WHERE email_id = ?", (email_id,)).fetchone())
+
+
+def get_response_version(conn: sqlite3.Connection, version_id: int) -> dict[str, Any] | None:
+    """One response version with its organization ID (None if unknown)."""
+    return _row_to_dict(conn.execute(
+        "SELECT v.*, r.organization_id, r.current_version_id FROM response_versions v "
+        "JOIN responses r ON r.id = v.response_id WHERE v.id = ?", (version_id,)).fetchone())
 
 
 # ---------------------------------------------------------------------------
