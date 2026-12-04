@@ -12,7 +12,7 @@ distinguishes implementation evidence from formal Project Lead acceptance.
 | Phase 5 implementation | Present in `main`: email contract/ingestion, duplicate detection, candidate selection and final matching, context, backend validation, update rules, state guard, persistence, safe failed-email retry, demo CLI, read-only processing API/UI, fixture E2E and security tests. |
 | Phase 5 acceptance | Formally accepted by the Project Lead; Issue #25 is closed and PR #59 is merged into `main`. |
 | Phase 6 | Service-account integration, read-only preflight, and fingerprint-confirmed sync are implemented. Live preflight succeeded against `EventRSVP Responses` / `Лист1`; the Project Lead approved and completed the seven-row write (7 new, 0 updated). Follow-up preview recognized all 7 IDs and planned no inserts. PR #60 is being finalized for merge. |
-| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. Implementation Issues #36–#42 remain open and must not start until Phase 6 is accepted and merged and the Project Lead confirms the start. |
+| Phase 7 | Manual-review design approved in PR #61; Issue #35 is closed. The Project Lead has authorized Yunis to begin Issues #36–#42 immediately after PR #60 merges into `main`; do not start before that merge. |
 | Live OpenAI | No real model accuracy claim. Report live schema/API behavior only if a successful real request is performed and recorded. |
 | Deployment | Local-only MVP. No authentication, approved public deployment, or production configuration. |
 
@@ -110,8 +110,8 @@ access, so they verify backend workflow behavior rather than real AI accuracy.
    preflight succeeded and the Project Lead approved a controlled write of
    seven rows to `EventRSVP Responses` / `Лист1` (7 inserted, 0 updated).
    A subsequent preview found all seven keys and planned timestamp-only
-   updates. Update the report and merge PR #60; then Phase 7 may start with
-   the Project Lead's explicit authorization.
+   updates. Documentation and PR evidence are updated; merge PR #60. The
+   Project Lead has authorized Yunis to start Phase 7 immediately after merge.
 3. Phase 7 manual-review design is approved in PR #61 and Issue #35 is closed.
    Implementation Issues #36–#42 remain blocked until Phase 6 is formally
    accepted and merged into `main`, followed by Project Lead start approval.
@@ -141,5 +141,5 @@ completion percentage. Do not infer project completion from closed issues.
 Phase 5 has been formally accepted; its historical P5.18 verification record
 remains unchanged. Phase 6 live Google verification is complete: the preflight
 and controlled seven-row sync succeeded. Formal Phase 6 integration is pending
-PR #60 merge into `main`. Phase 7 implementation remains gated until that merge
-and the Project Lead's explicit start approval.
+PR #60 merge into `main`. The Project Lead has authorized Phase 7 to start
+immediately after that merge; no Phase 7 implementation is authorized before it.
