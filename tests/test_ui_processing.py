@@ -198,8 +198,9 @@ def test_processing_page_lists_stored_emails_with_their_state(processed):
 
 def test_processing_detail_shows_log_and_body_as_plain_text(processed):
     at = _page("ui/pages/processing.py")
-    assert at.selectbox[0].value == processed.get("/api/v1/emails").json()["items"][0]["email_id"]
-    first = at.selectbox[0].options[0]
+    selector = next(box for box in at.selectbox if box.label == "Məktub")
+    assert selector.value == processed.get("/api/v1/emails").json()["items"][0]["email_id"]
+    first = selector.options[0]
     assert "demo-001" in first
     logs = at.dataframe[1].value
     assert list(logs.columns) == ["Addım", "Nəticə", "Vaxt"]
