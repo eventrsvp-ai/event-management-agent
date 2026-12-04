@@ -2,8 +2,8 @@
 
 Approved foundation: 2026-11-25. Updated for Phase 3 (D10), Phase 4 (D11),
 Sprint 1 (D12), and the Phase 5 workflow approved by the Project Lead on
-2026-11-28 (P5.1, Issue #8). P5.18 technical verification and formal Phase 5
-acceptance remain pending:
+2026-11-28 (P5.1, Issue #8). P5.18 technical verification is complete and Phase 5 was formally accepted
+by the Project Lead on 2026-12-04:
 [PHASE_5_WORKFLOW_DESIGN.md](PHASE_5_WORKFLOW_DESIGN.md). Implementation status:
 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
