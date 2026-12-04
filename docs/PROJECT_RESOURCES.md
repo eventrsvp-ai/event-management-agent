@@ -9,16 +9,18 @@ not known; do not guess, search secrets, or substitute mock IDs.
 
 | Resource | Shared value | Configuration name | Status / notes |
 |---|---|---|---|
-| Designated Drive folder | **PENDING — Project Lead to supply** | `GOOGLE_DRIVE_FOLDER_ID` | Must be the parent folder containing the designated spreadsheet. |
-| Designated Google spreadsheet | **PENDING — Project Lead to supply** | `GOOGLE_SHEET_ID` | Must be accessible to the project service account and be in the designated folder. |
-| Response worksheet name | **PENDING — confirm actual tab name** | Not separately configurable | The current implementation selects the first worksheet by tab index. The real tab name must be recorded after the Project Lead identifies the spreadsheet; mock fixture name `Responses` is not a project value. |
+| Designated Drive folder | Configured in the Project Lead's local `.env`; ID remains local | `GOOGLE_DRIVE_FOLDER_ID` | Live Service Account access to the designated folder verified on 2026-12-04. The credential file and local settings are not committed. |
+| Designated Google spreadsheet | `EventRSVP Responses` (ID remains in local `.env`) | `GOOGLE_SHEET_ID` | Live metadata/read access and a controlled seven-row write verified on 2026-12-04. |
+| Response worksheet name | `Лист1` (worksheet ID `0`) | Not separately configurable | Actual first worksheet returned by live preflight on 2026-12-04. The implementation selects the first worksheet by tab index. |
 | Worksheet selection rule | First worksheet by ascending tab index | Implemented in `app/sheets.py` | Connection preflight and sync use the same selection rule. |
 | Header / managed range | Columns A:V, exactly as mapped below | `app.sheets.HEADERS` | Existing nonempty sheets must have this exact header row. |
 
 The Drive folder ID and spreadsheet ID are shared project identifiers, not
-credentials. Until supplied, the matching entries in each developer's `.env`
-remain blank. The IDs belong in this registry once confirmed; never put a real
-service-account key or other secret in this file.
+credentials. They are configured in the Project Lead's local ignored `.env`
+and were used successfully for the live preflight and sync on 2026-12-04.
+The exact IDs are intentionally not duplicated in this registry update. Other
+developers should obtain the approved IDs through the Project Lead. Never put
+a real service-account key or other secret in this file.
 
 ### Worksheet column mapping
 
@@ -105,7 +107,7 @@ for name in (
 ```
 
 Never print the values, `.env` contents, credential-file contents, or secret
-fields in `Settings`. A real Google test still requires the local credential
-path and both registered resource IDs; until then, use mocks and report live
-Google integration as **NOT VERIFIED — credentials and resource identifiers
-not provided**.
+fields in `Settings`. The live Google connection and controlled seven-row sync
+were verified from the Project Lead's local environment on 2026-12-04. Each
+other developer still needs their own protected Service Account file and local
+configuration to run the same checks; do not copy credential material.
