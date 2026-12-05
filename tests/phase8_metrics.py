@@ -34,7 +34,9 @@ class Pricing:
         return {key: format(getattr(self, key), 'f') for key in ('input', 'cached_input', 'output')}
 
     def estimate(self, usage):
-        if usage is None:
+        # Unknown cached-token split (some Chat Completions providers do not report it)
+        # means the cost is unknown, not an estimate with an assumed value.
+        if usage is None or usage["cached_input_tokens"] is None:
             return None
         uncached = usage["input_tokens"] - usage["cached_input_tokens"]
         total = (uncached * self.input + usage["cached_input_tokens"] * self.cached_input
@@ -42,10 +44,16 @@ class Pricing:
         return format(total, "f")
 
 
+def _count(value):
+    return type(value) is int and value >= 0
+
+
 def read_usage(response):
     usage = getattr(response, "usage", None)
     if usage is None:
         return None
+    if getattr(usage, "prompt_tokens", None) is not None:
+        return _read_chat_usage(usage)
     input_tokens = getattr(usage, "input_tokens", None)
     output_tokens = getattr(usage, "output_tokens", None)
     details = getattr(usage, "input_tokens_details", None)
@@ -53,6 +61,18 @@ def read_usage(response):
     if any(type(value) is not int or value < 0 for value in (input_tokens, output_tokens, cached)):
         return None
     if cached > input_tokens:
+        return None
+    return {"input_tokens": input_tokens, "cached_input_tokens": cached, "output_tokens": output_tokens}
+
+
+def _read_chat_usage(usage):
+    """Chat Completions usage (prompt/completion tokens); cached count may be unreported."""
+    input_tokens = getattr(usage, "prompt_tokens", None)
+    output_tokens = getattr(usage, "completion_tokens", None)
+    if not (_count(input_tokens) and _count(output_tokens)):
+        return None
+    cached = getattr(getattr(usage, "prompt_tokens_details", None), "cached_tokens", None)
+    if cached is not None and (not _count(cached) or cached > input_tokens):
         return None
     return {"input_tokens": input_tokens, "cached_input_tokens": cached, "output_tokens": output_tokens}
 
@@ -81,11 +101,16 @@ class LiveAnalyzer:
     def __call__(self, email, *, settings):
         started = perf_counter()
         with create_client(settings) as client:
-            measured = MeasuredResponses(client.responses)
-            result = analyze_email(email, settings=settings, client=SimpleNamespace(responses=measured))
+            # Wrap both APIs; the analyzer uses the one selected by OPENAI_API_STYLE.
+            responses = MeasuredResponses(client.responses)
+            completions = getattr(getattr(client, "chat", None), "completions", None)
+            chat = MeasuredResponses(completions) if completions is not None else None
+            result = analyze_email(email, settings=settings, client=SimpleNamespace(
+                responses=responses, chat=SimpleNamespace(completions=chat)))
+        measured = chat if chat is not None and chat.calls else responses
         self.last = {
             "seconds": round(perf_counter() - started, 6),
-            "logical_requests": measured.calls,
+            "logical_requests": responses.calls + (chat.calls if chat is not None else 0),
             "usage": measured.usage,
             "estimated_usd": self.pricing.estimate(measured.usage) if self.pricing else None,
             "model": result.model,
@@ -114,7 +139,8 @@ def performance_summary(rows):
         "logical_requests": sum(item["logical_requests"] for item in attempted),
         "requests_with_usage": len(known_usage),
         "requests_with_cost_estimate": len(known_cost),
-        "observed_tokens": ({key: sum(item[key] for item in known_usage)
+        "observed_tokens": ({key: (None if any(item[key] is None for item in known_usage)
+                                   else sum(item[key] for item in known_usage))
                              for key in ("input_tokens", "cached_input_tokens", "output_tokens")}
                             if known_usage else None),
         "observed_estimated_usd": format(sum(known_cost), "f") if known_cost else None,
