@@ -16,7 +16,7 @@ Project Lead approval. No real accuracy claim is made.
 | Integration path | Synthetic analyzer → pipeline → temporary SQLite → FastAPI → fake Sheets |
 | Provider failure coverage | Timeout, connection, rate-limit, authentication, and malformed output are tested with fakes |
 | Network safety | Integration tests permit loopback only and reject non-loopback connections |
-| Pull request / GitHub Actions CI | Passed: main + Phase 8, 1023 passed, 9 skipped (per reviewer feedback) |
+| Pull request / GitHub Actions CI | Passed: this PR's GitHub Actions check is green |
 
 These are offline test results, not AI accuracy results. Fixture-replay
 outputs are test doubles and are not included as live model performance.
