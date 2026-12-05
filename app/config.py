@@ -18,6 +18,9 @@ class Settings:
     google_service_account_file: str = ""
     google_drive_folder_id: str = ""
     google_sheet_id: str = ""
+    gmail_token_file: str = field(default="", repr=False)
+    gmail_mailbox: str = field(default="", repr=False)
+    gmail_label_id: str = ""
     api_base_url: str = "http://127.0.0.1:8000"  # non-secret; used by the Streamlit UI
 
 
@@ -38,5 +41,8 @@ def load_settings(env_file: str | None = ".env") -> Settings:
         or defaults.google_service_account_file,
         google_drive_folder_id=os.getenv("GOOGLE_DRIVE_FOLDER_ID", defaults.google_drive_folder_id),
         google_sheet_id=os.getenv("GOOGLE_SHEET_ID", defaults.google_sheet_id),
+        gmail_token_file=os.getenv("GMAIL_TOKEN_FILE", defaults.gmail_token_file),
+        gmail_mailbox=os.getenv("GMAIL_MAILBOX", defaults.gmail_mailbox),
+        gmail_label_id=os.getenv("GMAIL_LABEL_ID", defaults.gmail_label_id),
         api_base_url=(os.getenv("API_BASE_URL") or defaults.api_base_url).rstrip("/"),
     )

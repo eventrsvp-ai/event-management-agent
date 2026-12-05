@@ -294,3 +294,7 @@ Layihənin əsas qovluğunda əvvəlcə demo təşkilatlarını bazaya yükləyi
 ```
 
 Komanda `data/demo/emails.json` faylını provider-in `received_at` vaxtına görə sıralayır. Azərbaycan dilində emal statuslarını, dublikatları və əl ilə yoxlanılacaq nəticələrin sayını göstərir. Təkrar icra yeni məktub və ya cavab versiyası yaratmır; uğursuz məktubların yenidən emalı ayrıca P5.12 mexanizminə aiddir. OpenAI açarı və modeli konfiqurasiya edilməyibsə analiz tələb edən yeni məktublar `FAILED` statusu alır; saxta AI nəticəsi yaradılmır. Komanda real emal zamanı `expected_results.json` faylını oxumur. Çıxış kodları: `0` — icra tamamlandı, `1` — `FAILED` məktub var, `2` — ilkin hazırlıq və ya giriş xətası.
+
+### Gmail read-only inteqrasiyası (Phase 9, təklif)
+
+Layihə rəhbərinin təsdiqindən sonra [Phase 9 təlimatına](docs/PHASE_9_GMAIL.md) əsasən lokal OAuth məlumatlarını və tədbir etiketini konfiqurasiya edin. `python -m app.process_gmail --check` yalnız hesabı yoxlayır; `--query QUERY` seçilmiş məktubların sayını göstərir, bazaya yazmır. Real emal yalnız `--apply --allow-openai` ilə açıq razılıqdan sonra işə düşür. Gmail-də heç bir məktub dəyişdirilmir və göndərilmir.

@@ -111,3 +111,7 @@ fields in `Settings`. The live Google connection and controlled seven-row sync
 were verified from the Project Lead's local environment on 2026-12-04. Each
 other developer still needs their own protected Service Account file and local
 configuration to run the same checks; do not copy credential material.
+
+## Phase 9 proposed local Gmail settings
+
+`GMAIL_TOKEN_FILE`: protected machine-local authorized-user OAuth JSON, Gmail read-only scope only. `GMAIL_MAILBOX`: approved single mailbox; `GMAIL_LABEL_ID`: approved event-specific Gmail label ID. All three are **PENDING** for live verification; do not invent identifiers or commit secrets. See [Phase 9 proposal](PHASE_9_GMAIL.md). These settings are independent of Drive/Sheets credentials.
