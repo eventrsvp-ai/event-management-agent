@@ -91,3 +91,60 @@ def test_live_adapter_records_failed_request_without_usage(monkeypatch):
     assert not result.ok and result.error_code == "TIMEOUT"
     assert adapter.last["logical_requests"] == 1
     assert adapter.last["usage"] is None and adapter.last["estimated_usd"] is None
+
+
+def test_chat_usage_with_cached_tokens_is_read_and_priced():
+    rates = Pricing.from_arguments("2", "0.5", "8")
+    usage = read_usage(NS(usage=NS(prompt_tokens=1000, completion_tokens=500,
+                                   prompt_tokens_details=NS(cached_tokens=200))))
+    assert usage == {"input_tokens": 1000, "cached_input_tokens": 200, "output_tokens": 500}
+    assert Decimal(rates.estimate(usage)) == Decimal("0.0057")
+
+
+def test_chat_usage_without_cached_count_is_unknown_not_zero():
+    rates = Pricing.from_arguments("2", "0.5", "8")
+    usage = read_usage(NS(usage=NS(prompt_tokens=1000, completion_tokens=500,
+                                   prompt_tokens_details=None)))
+    assert usage == {"input_tokens": 1000, "cached_input_tokens": None, "output_tokens": 500}
+    assert rates.estimate(usage) is None  # cost unknown, never an assumed split
+    report = performance_summary([{"workflow_seconds": 1, "provider": {
+        "seconds": 0.5, "logical_requests": 1, "usage": usage, "estimated_usd": None}}])
+    assert report["observed_tokens"] == {"input_tokens": 1000, "cached_input_tokens": None,
+                                         "output_tokens": 500}
+    assert report["observed_estimated_usd"] is None
+
+
+@pytest.mark.parametrize("usage", [
+    NS(prompt_tokens=-1, completion_tokens=5),
+    NS(prompt_tokens=10, completion_tokens=None),
+    NS(prompt_tokens=10, completion_tokens=5, prompt_tokens_details=NS(cached_tokens=11)),
+    NS(prompt_tokens=True, completion_tokens=5),
+])
+def test_invalid_chat_usage_is_none(usage):
+    assert read_usage(NS(usage=usage)) is None
+
+
+def test_live_adapter_measures_chat_completions_path(monkeypatch):
+    from contextlib import nullcontext
+    from app.analyzer import EmailInput
+    from app.config import Settings
+    from tests import phase8_metrics
+    from tests.phase8_evaluation import load_cases
+    from tests.test_analyzer_chat import FakeChatClient, chat_response
+
+    emails, cases = load_cases()
+    email = emails[0]
+    response = chat_response(cases[email.provider_message_id]["expected_ai_output"])
+    response.usage = NS(prompt_tokens=900, completion_tokens=300, prompt_tokens_details=None)
+    client = FakeChatClient(response)
+    monkeypatch.setattr(phase8_metrics, "create_client", lambda settings: nullcontext(client))
+    settings = Settings(openai_api_key="fake", openai_model="fake",
+                        openai_api_style="chat_completions")
+    adapter = phase8_metrics.LiveAnalyzer(settings, pricing=Pricing.from_arguments("2", "0.5", "8"))
+    result = adapter(EmailInput(email.subject, email.body), settings=settings)
+    assert result.ok, result
+    assert adapter.last["logical_requests"] == 1
+    assert adapter.last["usage"] == {"input_tokens": 900, "cached_input_tokens": None,
+                                     "output_tokens": 300}
+    assert adapter.last["estimated_usd"] is None
+    assert client.responses.calls == [] and len(client.chat.completions.calls) == 1
