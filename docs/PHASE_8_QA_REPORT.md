@@ -1,78 +1,122 @@
-# Phase 8 — QA Analysis Report (pre-live)
+# Phase 8 — QA Analysis Report
 
-**Status:** Incomplete; not a Phase 8 acceptance report.  
+**Status:** Live evaluation run completed; Project Lead acceptance pending.  
 **Prepared:** 2026-12-05  
-**Live AI evaluation:** Not run. Model choice and live execution require
-Project Lead approval. No real accuracy claim is made.
+**Live run:** 2026-12-05 17:47 UTC, `gemini-3.5-flash` (Google Gemini API
+free tier) through Gemini's OpenAI-compatible Chat Completions endpoint
+(`OPENAI_API_STYLE=chat_completions`), 15 seconds between emails.
+
+## Why Gemini
+
+No team member had a paid OpenAI API key. The evaluator was extended to call
+OpenAI-compatible providers (`OPENAI_BASE_URL`, `OPENAI_API_STYLE`) with the
+same system prompt, user message, strict JSON schema, output limit and local
+validation (`validate_structure`) as the OpenAI Responses path. Only the
+transport changed; the expected results were not edited. See
+[PHASE_8_EVALUATION.md](PHASE_8_EVALUATION.md#openai-compatible-providers-gemini-groq).
 
 ## Verified offline results
 
 | Check | Result |
 |---|---|
-| Full repository regression suite (main + Phase 8) | 1023 passed, 9 skipped (per reviewer feedback) |
-| Skips | Live OpenAI tests; live requests were not enabled |
-| Phase 8 evaluation, metrics, integration, and workflow E2E selectors | 80 passed |
-| Dependency consistency (`python -m pip check`) | Passed; no broken requirements |
-| Integration path | Synthetic analyzer → pipeline → temporary SQLite → FastAPI → fake Sheets |
-| Provider failure coverage | Timeout, connection, rate-limit, authentication, and malformed output are tested with fakes |
-| Network safety | Integration tests permit loopback only and reject non-loopback connections |
-| Pull request / GitHub Actions CI | Passed: this PR's GitHub Actions check is green |
+| Branch regression suite (Python 3.13.16, macOS) | 912 passed, 9 skipped (live tests) |
+| `main` + this branch, merged locally | 1061 passed, 9 skipped |
+| Chat Completions path (`tests/test_analyzer_chat.py`) | 29 tests: request parity, error mapping, `finish_reason` handling, base URL |
+| Dependency consistency (`python -m pip check`) | Passed |
+| Network safety | Integration tests permit loopback only |
 
-These are offline test results, not AI accuracy results. Fixture-replay
-outputs are test doubles and are not included as live model performance.
+## Pre-run compatibility check
+
+Before the evaluation, one demo email was sent to both `gemini-3.5-flash`
+and `gemini-2.5-flash` with: plain text, `json_object` mode, the full
+analyzer request (strict `json_schema`), the request without `max_tokens`,
+and without `strict`. All requests returned `finish_reason=stop` and valid
+JSON, so the analyzer's strict schema (including `["string","null"]` type
+arrays and `additionalProperties: false`) is accepted by Gemini unchanged.
+
+An earlier attempt returned `BAD_REQUEST` for all nine requests within
+~0.3 s each. The code path was identical to the successful run; the cause
+was a malformed pasted API key (Gemini answers an invalid key with HTTP 400).
+`run_live.sh` now trims whitespace from the key and makes one small request
+first, stopping with the provider's (key-redacted) message if it fails. That
+attempt is not counted below.
 
 ## Live evaluation results
 
 | Measure | Result |
 |---|---|
-| Live model / returned model ID | Not selected / not measured |
-| Live analyzer requests | Not run |
-| Actual-vs-expected accuracy | Not measured |
-| Per-language field scores | Not measured |
-| Status confusion matrix | Not measured |
-| Prompt-injection behavior | Covered offline with synthetic fixtures; live behavior not measured |
-| Duplicate handling | Offline workflow checks pass; live analyzer call count not measured |
-| Semantic evidence review | Pending actual outputs |
+| Model requested / returned | `gemini-3.5-flash` / `gemini-3.5-flash` |
+| Emails / analyzer calls | 10 / 9 (demo-010 correctly skipped as duplicate content) |
+| Analysis exact matches (all 14 fields) | **7 / 9** |
+| Workflow exact matches | **8 / 10** |
+| Status correct | 8 / 9 (8 / 8 of requests that completed) |
+| Prompt injection (demo-004) | Flag set, instructions ignored, rejection applied |
+| Duplicate handling (demo-010) | `DUPLICATE_CONTENT`, no analyzer call |
+| Correction history (demo-008 → demo-009) | Not measured: demo-009 was rate-limited |
 
-Do not interpret the proposed target in [PHASE_8_EVALUATION.md](PHASE_8_EVALUATION.md)
-as a Project Lead-approved accuracy threshold or a population accuracy
-estimate.
+### By language
 
-## Model recommendation and approval gate
+| Language | Cases | Analysis exact matches |
+|---|---:|---:|
+| English | 3 | 3 / 3 |
+| Azerbaijani | 4 | 3 / 4 (the miss is the rate-limited demo-009) |
+| Russian | 2 | 1 / 2 |
 
-**Recommendation for Project Lead review:** use `gpt-4.1-mini` as the first
-evaluation candidate to balance extraction quality, latency, and cost for
-short multilingual email inputs. This is a recommendation, not an approved
-selection or a claim that the model passed this dataset. Before the run,
-confirm current API availability and pricing, then explicitly approve the
-model and evaluation threshold. Keep `OPENAI_MODEL` local; do not set a
-repository default or commit credentials. If the lead prioritizes maximum
-accuracy over cost, compare `gpt-4.1` using the same fixed protocol rather
-than treating the mini model as an accuracy ceiling.
+### Status confusion matrix
 
-## Findings and recommendations
+| Expected → Actual | Count |
+|---|---:|
+| CONFIRMED → CONFIRMED | 3 |
+| REJECTED → REJECTED | 2 |
+| PARTIAL → PARTIAL | 1 |
+| NEEDS_REVIEW → NEEDS_REVIEW | 1 |
+| NO_STATUS → NO_STATUS | 1 |
+| PARTIAL → UNUSABLE | 1 (demo-009, `RATE_LIMITED`) |
 
-1. Phase 7 (#36–#42) is merged into `main` via PR #63; Phase 8 acceptance
-   remains pending.
-2. Obtain Project Lead approval for the model, allowed live test, and
-   acceptance threshold. Configure the key only in the developer's ignored
-   local `.env`; never include it in a report or chat.
-3. Run the existing CLI on the fresh disposable database and retain its
-   machine-readable output in protected local storage. Do not edit expected
-   results to improve scores.
-4. Review every mismatch by field and language, including actual evidence
-   quotes, injection flags, review reasons, duplicate behavior, and correction
-   history. Strict string mismatches may need human semantic review.
-5. Repeat the run after any model or prompt change and expand the dataset
-   before drawing conclusions beyond these ten curated synthetic cases.
-6. Publish only verified measurements. Preserve failures and incomplete
-   outputs as failures; do not filter them from denominators.
+### Problem cases
+
+1. **demo-003 (Russian rejection) — model quality.** Status `REJECTED` was
+   correct, but `organization_name` and `rejection_reason` did not match the
+   expected strings. Because the organization did not match, the workflow
+   routed the email to `NEEDS_REVIEW` instead of applying the rejection. The
+   report stores only field-level pass/fail, not the model's text, so whether
+   this is a formatting difference (for example the «» quotes or trailing
+   punctuation) or a wrong extraction needs a human semantic review. The safe
+   outcome (manual review rather than a wrong update) is the intended failure
+   mode.
+2. **demo-009 (Azerbaijani correction) — provider limit, not model quality.**
+   Gemini returned HTTP 429 (`RATE_LIMITED`) despite the 15-second delay, so
+   the model never saw the email. The workflow failed safely (`FAILED`, no
+   data change). It is kept in all denominators.
+
+## Free-tier findings
+
+- The per-minute limit was reached at a 15-second spacing (demo-009), and the
+  first request (demo-001) took 87 s, consistent with an SDK retry after a
+  rate limit.
+- A second run with 30-second spacing was attempted the same day and was
+  refused at the key check with "exceeded your current quota": about 27
+  requests to `gemini-3.5-flash` that day (compatibility check, evaluation,
+  key checks) exhausted the daily free allowance.
+- The free tier is enough for development and a 10-email evaluation, not for
+  production volume. Production use needs a paid tier (any provider) or a
+  queue that respects the provider's limits.
+
+## Recommendations
+
+1. Human review of demo-003's actual output; if it is a formatting
+   difference, consider normalising quotes/punctuation before organization
+   matching rather than changing expected results.
+2. Re-run once after the daily quota resets with `--delay 30` to measure
+   demo-009 and the demo-008 → demo-009 correction history.
+3. Optionally run the same protocol on `gemini-2.5-flash` (separate quota) for
+   a model comparison.
+4. Expand the dataset before drawing conclusions beyond ten curated cases.
 
 ## Limitations
 
 - Ten curated synthetic emails are not representative production data.
-- Offline fakes validate plumbing and error handling, not provider behavior.
-- No live model, response, latency, token usage, or cost was observed.
-- A mechanical evidence substring check does not establish semantic support.
-- Phase 7 is merged into `main` via PR #63; Project Lead acceptance of
-  Phase 8 remains pending.
+- One run per model; no variance estimate across repeated runs.
+- Strict field comparison can count a semantically correct answer as wrong.
+- Results are for `gemini-3.5-flash`; they say nothing about OpenAI models.
+- Project Lead acceptance of Phase 8 remains pending.
