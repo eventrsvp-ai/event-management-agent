@@ -53,3 +53,7 @@ restore. Re-run combined suite on accepted Phase 7–9 code, perform controlled
 live checks with local credentials, test operator restore, and obtain
 security design and deployment target approval. Real production monitoring,
 authentication, deployment and live recovery exercises remain unverified.
+
+### Explicit recovery and local monitoring
+
+Preflight includes aggregate processing state counts only. `python -m app.recover_failed` previews the FAILED count without writing. After inspecting the intended email ID through the local dashboard and obtaining permission to transfer its content to OpenAI, use `python -m app.recover_failed --email-id ID --apply --allow-openai`. This retries only one original FAILED row using the accepted Phase 5 policy; terminal successes are not replayed, missing credentials abort, and no background retry is added. Existing SDK retry behavior remains unchanged. Offline tests inject a timeout and verify successful recovery and duplicate prevention; real provider recovery still requires a controlled live test.

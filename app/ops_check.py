@@ -12,9 +12,14 @@ from app.config import load_settings
 
 def inspect(settings):
     ready = False
+    state_counts = None
     try:
         with closing(readonly(db.resolve_db_path(settings.database_path))) as conn:
             verify(conn)
+            state_counts = {state: 0 for state in db.PROCESSING_STATES}
+            for state, count in conn.execute('SELECT processing_state, COUNT(*) FROM emails GROUP BY processing_state'):
+                if state in state_counts:
+                    state_counts[state] = count
             ready = True
     except (OSError, ValueError, sqlite3.Error, BackupError):
         pass
@@ -25,6 +30,7 @@ def inspect(settings):
         return bool(value and Path(value).is_file())
     return {
         "database_verified": ready,
+        "processing_state_counts": state_counts,
         "openai_configured": configured("openai_api_key", "openai_model"),
         "sheets_configured": configured("google_drive_folder_id", "google_sheet_id") and local_file("google_service_account_file"),
         "gmail_configured": configured("gmail_mailbox", "gmail_label_id") and local_file("gmail_token_file"),
