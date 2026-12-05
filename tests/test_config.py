@@ -5,6 +5,8 @@ from app.config import load_settings
 ENV_VARS = (
     "OPENAI_API_KEY",
     "OPENAI_MODEL",
+    "OPENAI_BASE_URL",
+    "OPENAI_API_STYLE",
     "DATABASE_PATH",
     "GOOGLE_SERVICE_ACCOUNT_FILE",
     "GOOGLE_DRIVE_FOLDER_ID",
