@@ -6,12 +6,13 @@ from tempfile import TemporaryDirectory
 import argparse
 import json
 import os
+from urllib.parse import urlsplit
 
 from app import db
 from app.agent import load_demo_emails, process_email
 from app.analyzer import ERROR_CODES
 from tests.phase8_metrics import LiveAnalyzer, Pricing, performance_summary, classification_matrix
-from time import perf_counter
+from time import perf_counter, sleep
 from app.config import load_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -148,7 +149,7 @@ def score(rows, key):
     }
 
 
-def evaluate(settings, *, analyzer=None, pricing=None):
+def evaluate(settings, *, analyzer=None, pricing=None, delay_seconds=0, pause=sleep):
     """Replay actual outputs through the workflow in a disposable database.
 
     Only a test may inject a fake analyzer. The CLI always uses the real one.
@@ -168,6 +169,9 @@ def evaluate(settings, *, analyzer=None, pricing=None):
                 pid = email.provider_message_id
                 expected = cases[pid]
                 outputs = []
+                if delay_seconds and rows:
+                    # Free-tier providers limit requests per minute; the pause is outside all timings.
+                    pause(delay_seconds)
                 started = perf_counter()
 
                 def capture(email_input, *, settings):
@@ -212,7 +216,10 @@ def evaluate(settings, *, analyzer=None, pricing=None):
         "mode": "test-double" if analyzer is not None else "live",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "model": settings.openai_model,
+        "provider": urlsplit(settings.openai_base_url).hostname if settings.openai_base_url else "api.openai.com",
+        "api_style": settings.openai_api_style or "responses",
         "pricing_usd_per_million": pricing.as_dict() if pricing else None,
+        "delay_seconds_between_emails": delay_seconds,
         "analyzer_calls": calls,
         "analysis": score(rows, "analysis"),
         "workflow": score(rows, "workflow"),
@@ -236,7 +243,11 @@ def main():
     parser.add_argument("--input-price", help="USD / 1M uncached input tokens")
     parser.add_argument("--cached-input-price", help="USD / 1M cached input tokens")
     parser.add_argument("--output-price", help="USD / 1M output tokens")
+    parser.add_argument("--delay", type=float, default=0.0,
+                        help="Məktublar arasında fasilə (saniyə), pulsuz tier limitləri üçün")
     args = parser.parse_args()
+    if not 0 <= args.delay <= 120:
+        parser.error("--delay 0 ilə 120 saniyə arasında olmalıdır")
     try:
         pricing = Pricing.from_arguments(args.input_price, args.cached_input_price, args.output_price)
     except ValueError as exc:
@@ -246,7 +257,7 @@ def main():
     settings = load_settings()
     if not settings.openai_api_key or not settings.openai_model:
         parser.error("OPENAI_API_KEY və OPENAI_MODEL lokal mühitdə konfiqurasiya edilməlidir")
-    report = evaluate(settings, pricing=pricing)
+    report = evaluate(settings, pricing=pricing, delay_seconds=args.delay)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["all_checks_passed"] else 1
 
