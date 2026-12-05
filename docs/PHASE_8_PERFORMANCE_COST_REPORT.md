@@ -21,9 +21,14 @@ been made, so the values below are intentionally unreported:
 | Estimated API cost (USD) | `null` |
 | Cost coverage | `null` |
 
-The full offline suite passed (874 passed, 9 skipped). Its test-double
+The main + Phase 8 suite passed (1023 passed, 9 skipped, per reviewer
+feedback). Its test-double
 durations are not provider latency or a production performance benchmark and
 are intentionally not presented as live measurements.
+
+For nine latency observations, nearest-rank P95 is the ninth ordered value
+(`ceil(0.95 × 9) = 9`), so it equals the sample maximum. This is correct, but
+does not provide a separate tail-latency signal at this sample size.
 
 ## Measurement procedure
 

@@ -9,14 +9,14 @@ Project Lead approval. No real accuracy claim is made.
 
 | Check | Result |
 |---|---|
-| Full repository regression suite | 874 passed, 9 skipped |
+| Full repository regression suite (main + Phase 8) | 1023 passed, 9 skipped (per reviewer feedback) |
 | Skips | Live OpenAI tests; live requests were not enabled |
 | Phase 8 evaluation, metrics, integration, and workflow E2E selectors | 80 passed |
 | Dependency consistency (`python -m pip check`) | Passed; no broken requirements |
 | Integration path | Synthetic analyzer → pipeline → temporary SQLite → FastAPI → fake Sheets |
 | Provider failure coverage | Timeout, connection, rate-limit, authentication, and malformed output are tested with fakes |
 | Network safety | Integration tests permit loopback only and reject non-loopback connections |
-| Pull request / GitHub Actions CI | Pending; local checks only, no remote CI result verified |
+| Pull request / GitHub Actions CI | Passed: main + Phase 8, 1023 passed, 9 skipped (per reviewer feedback) |
 
 These are offline test results, not AI accuracy results. Fixture-replay
 outputs are test doubles and are not included as live model performance.
@@ -52,8 +52,8 @@ than treating the mini model as an accuracy ceiling.
 
 ## Findings and recommendations
 
-1. Complete and accept the Phase 7 integration base before formal Phase 8
-   acceptance; rerun the full suite against that accepted base.
+1. Phase 7 (#36–#42) is merged into `main` via PR #63; Phase 8 acceptance
+   remains pending.
 2. Obtain Project Lead approval for the model, allowed live test, and
    acceptance threshold. Configure the key only in the developer's ignored
    local `.env`; never include it in a report or chat.
@@ -74,4 +74,5 @@ than treating the mini model as an accuracy ceiling.
 - Offline fakes validate plumbing and error handling, not provider behavior.
 - No live model, response, latency, token usage, or cost was observed.
 - A mechanical evidence substring check does not establish semantic support.
-- Formal Phase 7 integration and Project Lead acceptance remain prerequisites.
+- Phase 7 is merged into `main` via PR #63; Project Lead acceptance of
+  Phase 8 remains pending.
