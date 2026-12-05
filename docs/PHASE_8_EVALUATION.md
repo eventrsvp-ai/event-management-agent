@@ -140,3 +140,5 @@ For acceptance, archive the live JSON report locally, investigate every
 problem case, record model and tariffs used, compare repeat-run results,
 and obtain Project Lead approval. The approved synthetic oracle is not
 changed to make scores pass.
+
+The report preserves the three supplied tariff values and the returned model identifier per request. Verify that the rates match the actual model; no cost estimate establishes the provider invoice. Evidence-category matching is a mechanical check, not proof of semantic entailment; review the actual evidence locally for final acceptance.

@@ -29,6 +29,9 @@ class Pricing:
             raise ValueError("Tariflər sonlu və mənfi olmayan ədədlər olmalıdır.")
         return cls(*rates)
 
+    def as_dict(self):
+        return {key: format(getattr(self, key), 'f') for key in ('input', 'cached_input', 'output')}
+
     def estimate(self, usage):
         if usage is None:
             return None

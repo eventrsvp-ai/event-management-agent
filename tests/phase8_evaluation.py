@@ -9,7 +9,7 @@ import os
 
 from app import db
 from app.agent import load_demo_emails, process_email
-from app.analyzer import ERROR_CODES, analyze_email
+from app.analyzer import ERROR_CODES
 from tests.phase8_metrics import LiveAnalyzer, Pricing, performance_summary, classification_matrix
 from time import perf_counter
 from app.config import load_settings
@@ -189,7 +189,7 @@ def evaluate(settings, *, analyzer=None, pricing=None):
                 workflow = compare_workflow(result, current, duplicate_of, expected)
                 workflow["analyzer_call_count"] = len(outputs) == (1 if ai_expected is not None else 0)
                 actual = outputs[0] if outputs else None
-                actual_status = (actual.output.get("status") if actual and actual.ok and isinstance(actual.output, dict) else "UNUSABLE")
+                actual_status = (actual.output.get("status", "INVALID") if actual and actual.ok and isinstance(actual.output, dict) else "UNUSABLE")
                 if actual_status not in (None, "CONFIRMED", "REJECTED", "PARTIAL", "NEEDS_REVIEW", "UNUSABLE"):
                     actual_status = "INVALID"
                 error = actual.error_code if actual and not actual.ok else None
@@ -212,6 +212,7 @@ def evaluate(settings, *, analyzer=None, pricing=None):
         "mode": "test-double" if analyzer is not None else "live",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "model": settings.openai_model,
+        "pricing_usd_per_million": pricing.as_dict() if pricing else None,
         "analyzer_calls": calls,
         "analysis": score(rows, "analysis"),
         "workflow": score(rows, "workflow"),
