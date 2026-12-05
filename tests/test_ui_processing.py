@@ -75,8 +75,14 @@ def _add_failed_email(db_path):
 def ui_via_api(client, monkeypatch):
     """Route every UI API call to the in-process FastAPI app (bootstrapped temp DB)."""
     original = api_client.get_json
+    original_bytes = api_client.get_bytes
+    original_post = api_client.post_json
     monkeypatch.setattr(api_client, "get_json",
                         lambda path, client=None: original(path, client=test_client))
+    monkeypatch.setattr(api_client, "get_bytes",
+                        lambda path, client=None: original_bytes(path, client=test_client))
+    monkeypatch.setattr(api_client, "post_json",
+                        lambda path, body, client=None: original_post(path, body, client=test_client))
     test_client = client
     return client
 
@@ -192,8 +198,9 @@ def test_processing_page_lists_stored_emails_with_their_state(processed):
 
 def test_processing_detail_shows_log_and_body_as_plain_text(processed):
     at = _page("ui/pages/processing.py")
-    assert at.selectbox[0].value == processed.get("/api/v1/emails").json()["items"][0]["email_id"]
-    first = at.selectbox[0].options[0]
+    selector = next(box for box in at.selectbox if box.label == "Məktub")
+    assert selector.value == processed.get("/api/v1/emails").json()["items"][0]["email_id"]
+    first = selector.options[0]
     assert "demo-001" in first
     logs = at.dataframe[1].value
     assert list(logs.columns) == ["Addım", "Nəticə", "Vaxt"]
@@ -223,10 +230,10 @@ def test_review_queue_lists_flagged_responses_and_failed_emails(api_db, processe
     organizations = at.dataframe[0].value
     assert list(organizations["ID"]) == [item["organization_id"] for item in queue["organizations"]]
     assert len(organizations) > 0
-    failed = at.dataframe[-1].value
+    failed = next(frame.value for frame in at.dataframe if "Mənbə" in frame.value.columns)
     assert list(failed["ID"]) == [failed_id]
-    assert any("yalnız baxış üçündür" in i.value for i in at.info)
-    assert len(at.button) == 0  # read-only: no actions
+    # Phase 7: decisions are possible, and the page says they never edit history
+    assert any("yeni dəyişməz qeyd" in i.value for i in at.info)
     assert "secret" not in _texts(at)
     _assert_no_raw_codes(at)
 

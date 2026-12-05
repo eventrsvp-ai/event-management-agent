@@ -114,7 +114,7 @@ azərbaycanca adlandırılıb.
 | `synthetic_data_note()` | Mavi məlumat bloku | Demo məlumat göstərilən səhifələrdə |
 | `plain_text(value)` | Markdown simvollarını escape edir, sətir keçidlərini boşluğa çevirir | E-poçtdan gələn mətn Markdown render edən elementə (`st.markdown`, label) yazılanda — **həmişə** |
 | `empty_state(message)` | Mavi məlumat bloku (`inbox` ikonu) | API uğurlu cavab verib, amma siyahı boşdursa |
-| `read_only_note(message)` | Mavi məlumat bloku (`visibility` ikonu) | Səhifə yalnız baxış üçündürsə və heç bir əməliyyat təklif etmirsə (Yoxlama növbəsi) |
+| `read_only_note(message)` | Mavi məlumat bloku (`visibility` ikonu) | Səhifə yalnız baxış üçündürsə və heç bir əməliyyat təklif etmirsə |
 | `app_footer()` | Ayırıcı xətt + layihə və mühit haqqında qeyd | Avtomatik — `app/main.py` hər səhifədə bir dəfə çağırır |
 
 ### Vəziyyətlər (states)
@@ -130,6 +130,25 @@ API cavabı
          ├── siyahı boşdur ──► empty_state("...")
          └── məlumat var   ──► cədvəl / kartlar / expander
 ```
+
+### 5.1. Qərar formaları (Yoxlama növbəsi, Phase 7)
+
+Məlumatı dəyişən yeganə səhifə "Yoxlama növbəsi"dir. Qaydalar:
+
+- Hər qərar ayrıca `st.form` daxilindədir: Təsdiqlə, Düzəliş et, Təşkilata bağla, Qərar ver.
+- Göndərmədən əvvəl **"Qərarı təsdiq edirəm"** qutusu işarələnməlidir; işarələnməyibsə
+  heç nə göndərilmir və sarı xəbərdarlıq göstərilir.
+- Uğurlu qərardan sonra yaşıl mesaj göstərilir, forma sıfırlanır və növbə yenilənir.
+- API xətası (`message`) qırmızı blokda olduğu kimi göstərilir; kod göstərilmir.
+- Səhifə açılandan sonra cavab dəyişibsə (409): qırmızı xəta + mavi "səhifəni yeniləyin"
+  qeydi (`refresh` ikonu); köhnə məlumatla heç nə yazılmır.
+- Hər element üçün səbəbin mənbəyi göstərilir: "Cari versiya" (A) və ya "Məktub #id" (B, C).
+- Məktub mətni yenə yalnız `st.text` ilə göstərilir.
+
+Dashboard (Təşkilatlar): status sayğacları + **"Cavab gözlənilir"** (boz; cavabı olmayan dəvətli
+təşkilat, bazada status deyil), axtarış/status/yoxlama filtrləri və **"CSV kimi yüklə"** düyməsi.
+Emal vəziyyəti səhifəsində: Axtarış, Vəziyyət, Təşkilat (bağlı/bağlanmamış) və Yoxlama səbəbi
+filtrləri; "Məktub" seçimi filtrə uyğun siyahını izləyir.
 
 ## 6. Səhifə şablonu
 
@@ -158,7 +177,7 @@ etmir — yalnız `app/ui/api_client.py` vasitəsilə (test: `test_ui_pages_use_
 
 - `st.set_page_config(layout="wide")` — geniş ekranda bütün en istifadə olunur.
 - `st.columns` dar ekranda (təxminən 640 px-dən az) avtomatik alt-alta düzülür; bir sırada
-  4-dən çox sütun istifadə etməyin.
+  4-dən çox sütun istifadə etməyin (test: `test_no_page_puts_more_than_four_columns_in_a_row`).
 - Linklər `st.container(horizontal=True, wrap=True)` daxilində yerləşdirilir ki, sığmayanda
   növbəti sətrə keçsin.
 - Cədvəllər `st.dataframe(..., width="stretch")` ilə; dar ekranda cədvəl öz daxilində üfüqi
@@ -178,6 +197,10 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 | `rule` | Yoxlama növbəsi |
 | `flag` | Əl ilə yoxlama bayrağı və səbəbləri |
 | `visibility` | Yalnız baxış qeydi |
+| `check`, `edit`, `link`, `verified_user` | Qərar formaları: təsdiq, düzəliş, bağlama, qərar |
+| `check_box`, `refresh` | Təsdiq qutusu xəbərdarlığı, köhnəlmiş səhifə qeydi |
+| `link_off` | Uyğunlaşmamış məktublar |
+| `download` | CSV yükləmə |
 | `error`, `task_alt` | Alınmayan və başa çatmış emallar |
 | `mark_email_read`, `event_available` | Cavab verən və iştirak edən təşkilatlar |
 | `format_quote` | Məktubdan sitatlar |
@@ -198,4 +221,5 @@ Yalnız Material Symbols (`:material/<ad>:`) istifadə olunur:
 - [ ] Məktubdan çıxarılan mətn (adlar, vəzifələr, imtina səbəbi, sitatlar) yalnız `st.dataframe` və ya `st.text` ilə
 - [ ] Status və emal kodları `labels.py` vasitəsilə azərbaycanca göstərilir; ingiliscə kod ekranda görünmür
 - [ ] 375 px enində üfüqi daşma yoxdur
+- [ ] Məlumatı dəyişən hər əməliyyatın təsdiq qutusu var və xəta API mesajı ilə göstərilir
 - [ ] `tests/test_ui.py` və `tests/test_design_system.py` keçir

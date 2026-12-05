@@ -44,11 +44,11 @@ rules below, writes to the database.
 | # | Concern | Responsibility | Module | Status |
 |---|---------|----------------|--------|--------|
 | 1 | Email analysis | Analyze ONE email; return a §5.1 proposal or a controlled error | `app/analyzer.py` | Implemented; real OpenAI behavior and accuracy not verified |
-| 2 | Backend API | UI/client reads and one-email proposal analysis; no workflow trigger | `app/api/` | Implemented; processing results and review queue are read-only |
+| 2 | Backend API | UI/client reads, filters, CSV export, one-email proposal analysis and Phase 7 manual-review decisions; no workflow trigger | `app/api/` | Implemented; the only writes are the four `/api/v1/review/...` routes (§9c) |
 | 3 | Email processing workflow | Ingestion, duplicates, validation, matching, update rules, retry | `app/agent/`, `app/process_demo.py` | Implemented in Phase 5; P5.18 verified and formally accepted |
-| 4 | Database persistence | Six STRICT tables, append-only history, access helpers | `app/db.py` | Implemented; schema version 1 |
+| 4 | Database persistence | Seven STRICT tables, append-only history, access helpers | `app/db.py` | Implemented; schema version 2 (Phase 7 adds `manual_resolutions`) |
 | 5 | Google Drive / Sheets sync | Service-account sync of current SQLite responses, upserted by organization ID | `app/sheets.py`, `app/sync_sheets.py` | Implemented and mock-tested; real Google connection not verified |
-| 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to API only | `app/main.py`, `app/ui/` | Six pages, including processing status and read-only review queue; manual actions/search filters are Phase 7 |
+| 6 | Frontend presentation | Azerbaijani Streamlit UI; talks to API only | `app/main.py`, `app/ui/` | Six pages: dashboard with filters and CSV, email inbox with filters, review queue with decision forms (Phase 7) |
 
 The current runtime shape:
 
@@ -56,11 +56,13 @@ The current runtime shape:
 Browser ─► Streamlit (six pages, 127.0.0.1:8501)
                 │ HTTPX / API_BASE_URL
                 ▼
-           FastAPI (read APIs + POST /analyze proposal, 127.0.0.1:8000)
+           FastAPI (read APIs + POST /analyze proposal + POST /review/..., 127.0.0.1:8000)
              │                  │                       │
              ▼                  ▼                       ▼
-       SQLite reads       demo source JSON       analyzer proposal ─► OpenAI
-       and history        (read-only API)         (no DB writes)
+       SQLite reads,      demo source JSON       analyzer proposal ─► OpenAI
+       history and        (read-only API)         (no DB writes)
+       manual decisions
+       (app.agent.manual_review)
 
 CLI: app.process_demo ─► app.agent pipeline ─► app.analyzer
                          │                         │
@@ -371,10 +373,18 @@ is `ADDITIONAL_INFO`; if it conflicts with existing values it goes to manual
 review (rule 8). The reviewer's decision creates a new version
 (`source = manual`).
 
+**Ordering watermark (Phase 7, P7-3).** Rules 10 and 11 compare a new email
+with the `received_at` of the latest **AI** version's source email
+(`pipeline.ordering_watermark`). A manual version has no source email and does
+not move the watermark, so an email newer than the last AI-applied email is
+still processed normally after a manual decision; an older one is still
+`OUT_OF_ORDER_CONFLICT` / superseded.
+
 ## 7. Data model (implemented in Phase 3 — `app/db.py`, DECISIONS D10)
 
 SQLite (`sqlite3`, STRICT tables), schema version tracked with
-`PRAGMA user_version` (currently 1). Historical records are **append-only**
+`PRAGMA user_version` (currently 2; `init_db` upgrades 0/1 → 2 by adding
+`manual_resolutions`, nothing else changes). Historical records are **append-only**
 and protected by triggers: `emails` (content and metadata), `response_versions`,
 `representatives`, `processing_logs`; `organizations` are import-only.
 
@@ -419,6 +429,13 @@ is being created.
 **processing_logs** — id, email_id, step, result (validated per step),
 ai_output (JSON object; secret-like strings redacted), error (redacted,
 ≤ 2000 characters), created_at
+
+**manual_resolutions** (schema v2, Phase 7) — id, email_id (unique),
+response_version_id, created_at. Written once when a reviewer resolves a
+`NEEDS_REVIEW` email as `APPLIED`: it records which manual version applied the
+email. Triggers allow the insert only if the version is `manual`, the email is
+in `NEEDS_REVIEW`, is not a duplicate and is matched to the version's
+organization; update and delete are refused.
 
 **Contact addresses:** `organizations.invited_contact_email` is the canonical
 invited contact and is never overwritten; `emails.sender_email_normalized` is
@@ -582,6 +599,9 @@ project-owner authorization.
 | GET | `/api/v1/responses`, `/api/v1/responses/{organization_id}` | Current response and immutable history | No |
 | GET | `/api/v1/emails`, `/api/v1/emails/{email_id}` | Stored email and safe processing metadata | No |
 | GET | `/api/v1/review-queue` | Read-only email, organization and failed-item queues | No |
+| GET | `/api/v1/responses/export.csv` | Participant table, one row per invited organization | No |
+| POST | `/api/v1/review/responses/{id}/approve`, `/correct` | `manual_review.approve`, `manual_review.correct` | Yes: one new manual version |
+| POST | `/api/v1/review/emails/{id}/match`, `/resolve` | `manual_review.manual_match`, `manual_review.resolve_email` | Yes: write-once match / state change (+ link) |
 
 Rules:
 
@@ -596,10 +616,17 @@ Rules:
   analyzer's technical `error_detail` is never returned to API clients.
 - No authentication and no CORS middleware: local development only. Before
   any exposure beyond `127.0.0.1`, authentication must be designed and approved.
+- Each request opens its own SQLite connection (`get_db`) with
+  `db.connect(..., any_thread=True)`: FastAPI may open it and run the route in
+  different worker threads. The connection is still used by one request at a
+  time; concurrent writers are serialized by `BEGIN IMMEDIATE` and the busy timeout.
+- Write routes (§9c) need `X-Event-Agent-Request: 1`, a JSON body, and an
+  `Origin` (when sent) of the Streamlit UI on port 8501.
 
 **Frontend** — Streamlit multipage app (`st.navigation`): Ana səhifə,
 Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında.
-The processing and review pages are read-only. Pages call the API through `app/ui/api_client.py`
+The review page sends manual decisions through the API write routes; every
+other page is read-only. Pages call the API through `app/ui/api_client.py`
 (HTTPX, `API_BASE_URL`); they never import `app.db` or `app.analyzer`. Theme,
 local binding (`127.0.0.1`) and minimal toolbar: `.streamlit/config.toml`.
 Shared UI components, page states (error / empty / data) and usage rules:
@@ -608,6 +635,32 @@ Shared UI components, page states (error / empty / data) and usage rules:
 **Bootstrap** — `python -m app.bootstrap` runs `db.init_db` and
 `db.import_organizations` (idempotent). It never ingests the demo emails and
 never creates responses or processing results.
+
+## 9c. Manual review (Phase 7, `app/agent/manual_review.py`)
+
+Approved design: [PHASE_7_MANUAL_REVIEW_DESIGN.md](PHASE_7_MANUAL_REVIEW_DESIGN.md).
+
+- **Queue types.** A = a response whose current version has its own review
+  reasons; B = a matched email in `NEEDS_REVIEW`; C = an unmatched email in
+  `NEEDS_REVIEW`. Each reason is shown once, at its origin.
+- **approve** copies the current version into a new manual version; judgment
+  reasons are cleared, data-derived reasons (`MISSING_REQUIRED_FIELD`,
+  `MORE_THAN_TWO_REPRESENTATIVES`) are recomputed. `NEEDS_REVIEW` status must
+  be corrected, not approved. An approve that would change nothing is refused.
+- **correct** writes reviewer-entered data as a new manual version after the
+  same business validation as AI output; evidence of the replaced version is
+  kept.
+- **manual_match** assigns `match_method = MANUAL` once (write-once rule).
+- **resolve_email** moves an email out of `NEEDS_REVIEW` through the state
+  guard (`MANUAL_TRANSITIONS`: `NO_CHANGE` or `APPLIED`). `APPLIED` needs a
+  manual version of the same organization, current, created after the email
+  entered review, recorded in `manual_resolutions`.
+- **Stale protection.** approve/correct take `expected_version_id`; if the
+  current version changed, `409 STALE_VERSION` and nothing is written.
+- **Atomicity and audit.** Each decision is one transaction; history rows are
+  append-only; state changes and the `REVIEW` log are written automatically.
+- **Statuses and Phase 5 rules are unchanged.** "Cavab gözlənilir" is a UI/CSV
+  label for an invited organization without a response, never a stored status.
 
 ## 10. Demo vs production
 

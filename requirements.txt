@@ -6,6 +6,8 @@ openai==3.60.0
 # HTTP API (D12): FastAPI served by Uvicorn; HTTPX for Streamlit -> API calls
 fastapi==0.165.0
 uvicorn==0.54.0
+# FastAPI 0.165 telemetry needs the 1.45 logs API; 1.46.0 changed get_logger() and breaks every request
+opentelemetry-api==1.45.2
 httpx==0.29.0
 
 # Phase 6: service-account auth and Google Drive/Sheets REST clients

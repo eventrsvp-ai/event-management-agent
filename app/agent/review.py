@@ -40,7 +40,11 @@ def get_failed_email_queue(conn: sqlite3.Connection) -> list[dict[str, Any]]:
 
 
 def get_organization_review_queue(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """List organizations flagged for review with current and version reasons."""
+    """List review item Type A: organizations whose current version has its own reasons.
+
+    Phase 7 design §3 (P7-9): an organization flagged only because of a pending
+    email is not listed here; that email is listed once in the email queue.
+    """
     rows = conn.execute(
         "SELECT r.organization_id, o.organization_name, "
         "r.review_reasons AS organization_review_reasons, "
@@ -48,8 +52,8 @@ def get_organization_review_queue(conn: sqlite3.Connection) -> list[dict[str, An
         "v.review_reasons AS version_review_reasons "
         "FROM responses r "
         "JOIN organizations o ON o.organization_id = r.organization_id "
-        "LEFT JOIN response_versions v ON v.id = r.current_version_id "
-        "WHERE r.needs_manual_review = 1 "
+        "JOIN response_versions v ON v.id = r.current_version_id "
+        "WHERE v.needs_manual_review = 1 "
         "ORDER BY r.organization_id"
     ).fetchall()
 

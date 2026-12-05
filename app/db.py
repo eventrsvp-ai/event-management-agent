@@ -37,7 +37,7 @@ from app.config import load_settings
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ORGANIZATIONS_CSV = PROJECT_ROOT / "data" / "demo" / "organizations.csv"
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 1 -> 2: manual_resolutions (Phase 7, P7-8)
 BUSY_TIMEOUT_MS = 5000
 MAX_ERROR_LENGTH = 2000
 REDACTED = "[REDACTED]"
@@ -457,9 +457,49 @@ SCHEMA_STATEMENTS: tuple[str, ...] = (
     """,
 )
 
+# Schema version 2 (Phase 7, P7-8): one additive, append-only table that records
+# "email E was applied by manual version V". Nothing existing is altered.
+SCHEMA_V2_STATEMENTS: tuple[str, ...] = (
+    """
+    CREATE TABLE IF NOT EXISTS manual_resolutions (
+      id                  INTEGER PRIMARY KEY,
+      email_id            INTEGER NOT NULL UNIQUE REFERENCES emails(id),
+      response_version_id INTEGER NOT NULL REFERENCES response_versions(id),
+      created_at          TEXT NOT NULL
+    ) STRICT
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_insert_rules
+    BEFORE INSERT ON manual_resolutions
+    BEGIN
+      SELECT RAISE(ABORT, 'a resolution must reference a manual response version')
+      WHERE (SELECT source FROM response_versions WHERE id = NEW.response_version_id) IS NOT 'manual';
+      SELECT RAISE(ABORT, 'the resolved email must be in NEEDS_REVIEW, not a duplicate, and matched to the version organization')
+      WHERE NOT EXISTS (
+        SELECT 1 FROM emails e
+        JOIN response_versions v ON v.id = NEW.response_version_id
+        JOIN responses r ON r.id = v.response_id
+        WHERE e.id = NEW.email_id
+          AND e.processing_state = 'NEEDS_REVIEW'
+          AND e.duplicate_of_email_id IS NULL
+          AND e.matched_organization_id = r.organization_id);
+    END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_no_update
+    BEFORE UPDATE ON manual_resolutions
+    BEGIN SELECT RAISE(ABORT, 'manual resolutions are immutable'); END
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_resolutions_no_delete
+    BEFORE DELETE ON manual_resolutions
+    BEGIN SELECT RAISE(ABORT, 'manual resolutions cannot be deleted'); END
+    """,
+)
+
 EXPECTED_TABLES = (
     "organizations", "emails", "responses", "response_versions",
-    "representatives", "processing_logs",
+    "representatives", "processing_logs", "manual_resolutions",
 )
 
 
@@ -474,15 +514,19 @@ def resolve_db_path(db_path: str | Path | None = None) -> Path:
     return path if path.is_absolute() else PROJECT_ROOT / path
 
 
-def connect(db_path: str | Path | None = None) -> sqlite3.Connection:
+def connect(db_path: str | Path | None = None, *, any_thread: bool = False) -> sqlite3.Connection:
     """Open a connection with foreign keys enforced and a 5-second busy timeout.
 
     The connection runs in autocommit mode; writes are grouped with
-    :func:`transaction`.
+    :func:`transaction`. ``any_thread=True`` allows use from a thread other than
+    the one that opened it. Only for a connection that is still used by one
+    caller at a time (the API's per-request connection: FastAPI may open it and
+    run the route in different worker threads).
     """
     path = resolve_db_path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
+    conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000,
+                           check_same_thread=not any_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute(f"PRAGMA busy_timeout = {int(BUSY_TIMEOUT_MS)}")
@@ -512,18 +556,25 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         raise
 
 
+SUPPORTED_SCHEMA_VERSIONS = (0, 1, SCHEMA_VERSION)
+
+
 def init_db(conn: sqlite3.Connection) -> None:
-    """Create the schema if needed. Safe to run repeatedly; never drops anything."""
+    """Create the schema if needed. Safe to run repeatedly; never drops anything.
+
+    Version 0 (new file) and version 1 (Phase 3-6 database) are upgraded to
+    version 2 by additive ``CREATE ... IF NOT EXISTS`` statements only.
+    """
     if sqlite3.sqlite_version_info < (3, 37, 0):
         raise DatabaseError(f"SQLite >= 3.37 required (found {sqlite3.sqlite_version})")
     with transaction(conn):
         version = conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, SCHEMA_VERSION):
+        if version not in SUPPORTED_SCHEMA_VERSIONS:
             raise SchemaVersionError(
                 f"database schema version {version} is not supported (expected {SCHEMA_VERSION})")
-        for statement in SCHEMA_STATEMENTS:
+        for statement in SCHEMA_STATEMENTS + SCHEMA_V2_STATEMENTS:
             conn.execute(statement)
-        if version == 0:
+        if version != SCHEMA_VERSION:
             conn.execute(f"PRAGMA user_version = {int(SCHEMA_VERSION)}")
 
 
@@ -756,6 +807,55 @@ def list_emails(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
+def _text_matches(query: str | None, *values: Any) -> bool:
+    """Case-insensitive substring search (Unicode casefold, collapsed whitespace)."""
+    if query is None:
+        return True
+    needle = normalize_name(query)
+    return any(value is not None and needle in normalize_name(str(value)) for value in values)
+
+
+def search_emails(conn: sqlite3.Connection, *, query: str | None = None,
+                  processing_state: str | None = None, matched: bool | None = None,
+                  review_reason: str | None = None) -> list[dict[str, Any]]:
+    """Filter stored emails (P7.2, #36). Same fields and order as :func:`list_emails`.
+
+    ``query`` matches sender, subject or provider message ID. ``review_reason``
+    matches the current reasons of emails waiting in ``NEEDS_REVIEW``.
+    Bodies and fingerprints are never returned.
+    """
+    if processing_state is not None:
+        _require_choice(processing_state, PROCESSING_STATES, "processing_state")
+    if review_reason is not None:
+        _require_choice(review_reason, REVIEW_REASONS, "review_reason")
+    conditions, params = [], []
+    if processing_state is not None:
+        conditions.append("processing_state = ?")
+        params.append(processing_state)
+    if matched is not None:
+        conditions.append("matched_organization_id IS NOT NULL" if matched
+                          else "matched_organization_id IS NULL")
+    if review_reason is not None:
+        conditions.append("processing_state = 'NEEDS_REVIEW'")
+    where = f"WHERE {' AND '.join(conditions)} " if conditions else ""
+    rows = conn.execute(
+        "SELECT id AS email_id, source, provider_message_id, rfc_message_id, thread_id, "
+        "sender_email_normalized AS sender_email, subject, received_at, duplicate_of_email_id, "
+        "matched_organization_id, match_method, processing_state "
+        f"FROM emails {where}ORDER BY julianday(received_at), id", params).fetchall()
+    items = []
+    for row in rows:
+        item = dict(row)
+        if not _text_matches(query, item["sender_email"], item["subject"],
+                             item["provider_message_id"]):
+            continue
+        if review_reason is not None and review_reason not in get_pending_email_review_reasons(
+                conn, item["email_id"]):
+            continue
+        items.append(item)
+    return items
+
+
 def get_email_by_provider_id(conn: sqlite3.Connection, source: str,
                              provider_message_id: str) -> dict[str, Any] | None:
     return _row_to_dict(conn.execute(
@@ -849,6 +949,44 @@ def get_processing_logs(conn: sqlite3.Connection, email_id: int) -> list[dict[st
         entry["ai_output"] = json.loads(entry["ai_output"]) if entry["ai_output"] else None
         logs.append(entry)
     return logs
+
+
+def review_entered_at(conn: sqlite3.Connection, email_id: int) -> str | None:
+    """Time of the email's latest STATE_CHANGE -> NEEDS_REVIEW log (None if never)."""
+    row = conn.execute(
+        "SELECT created_at FROM processing_logs WHERE email_id = ? AND step = 'STATE_CHANGE' "
+        "AND result = 'NEEDS_REVIEW' ORDER BY id DESC LIMIT 1", (email_id,)).fetchone()
+    return row[0] if row is not None else None
+
+
+# ---------------------------------------------------------------------------
+# Manual resolutions (schema v2, Phase 7)
+# ---------------------------------------------------------------------------
+
+def add_manual_resolution(conn: sqlite3.Connection, email_id: int, response_version_id: int) -> int:
+    """Record that ``email_id`` was applied by manual version ``response_version_id``.
+
+    Append-only and once per email (``email_id UNIQUE``). The insert trigger
+    checks the version is manual and belongs to the email's matched
+    organization, and that the email is still in NEEDS_REVIEW.
+    """
+    with transaction(conn):
+        cursor = conn.execute(
+            "INSERT INTO manual_resolutions (email_id, response_version_id, created_at) "
+            "VALUES (?, ?, ?)", (email_id, response_version_id, utc_now()))
+        return int(cursor.lastrowid)
+
+
+def get_manual_resolution(conn: sqlite3.Connection, email_id: int) -> dict[str, Any] | None:
+    return _row_to_dict(conn.execute(
+        "SELECT * FROM manual_resolutions WHERE email_id = ?", (email_id,)).fetchone())
+
+
+def get_response_version(conn: sqlite3.Connection, version_id: int) -> dict[str, Any] | None:
+    """One response version with its organization ID (None if unknown)."""
+    return _row_to_dict(conn.execute(
+        "SELECT v.*, r.organization_id, r.current_version_id FROM response_versions v "
+        "JOIN responses r ON r.id = v.response_id WHERE v.id = ?", (version_id,)).fetchone())
 
 
 # ---------------------------------------------------------------------------
@@ -1046,20 +1184,96 @@ def get_response_history(conn: sqlite3.Connection, organization_id: str) -> list
     return [_version_dict(conn, row) for row in rows]
 
 
-def _response_sender_email(conn: sqlite3.Connection, response_id: int,
-                           version_row: sqlite3.Row) -> str | None:
-    email_id = version_row["source_email_id"]
-    if email_id is None:  # manual version: sender of the latest AI version's email
-        latest = conn.execute(
-            "SELECT source_email_id FROM response_versions WHERE response_id = ? "
-            "AND source_email_id IS NOT NULL AND version_number <= ? "
-            "ORDER BY version_number DESC LIMIT 1",
-            (response_id, version_row["version_number"])).fetchone()
-        email_id = latest[0] if latest is not None else None
-    if email_id is None:
-        return None
-    return conn.execute(
-        "SELECT sender_email_normalized FROM emails WHERE id = ?", (email_id,)).fetchone()[0]
+_ID_CHUNK = 500   # stay well below SQLite's bound-parameter limit
+
+
+def _chunks(values: list[Any]) -> Iterator[list[Any]]:
+    for i in range(0, len(values), _ID_CHUNK):
+        yield values[i:i + _ID_CHUNK]
+
+
+def _current_responses(conn: sqlite3.Connection,
+                       organization_ids: list[str] | None = None) -> list[dict[str, Any]]:
+    """Build current responses with a fixed number of queries (not ~10 per organization).
+
+    ``organization_ids=None`` means every organization with a current response.
+    Result is ordered by organization ID; organizations without one are skipped.
+    """
+    base = ("SELECT r.*, o.invited_contact_email FROM responses r "
+            "JOIN organizations o ON o.organization_id = r.organization_id "
+            "WHERE r.current_version_id IS NOT NULL")
+    if organization_ids is None:
+        responses = conn.execute(base + " ORDER BY r.organization_id").fetchall()
+    else:
+        responses = []
+        for chunk in _chunks(sorted(set(organization_ids))):
+            responses += conn.execute(
+                base + f" AND r.organization_id IN ({', '.join('?' for _ in chunk)})", chunk).fetchall()
+        responses.sort(key=lambda row: row["organization_id"])
+    if not responses:
+        return []
+
+    versions: dict[int, list[sqlite3.Row]] = {}
+    for chunk in _chunks([row["id"] for row in responses]):
+        for row in conn.execute(
+                "SELECT v.*, e.provider_message_id AS source_pid, e.sender_email_normalized AS source_sender "
+                "FROM response_versions v LEFT JOIN emails e ON e.id = v.source_email_id "
+                f"WHERE v.response_id IN ({', '.join('?' for _ in chunk)}) "
+                "ORDER BY v.response_id, v.version_number", chunk):
+            versions.setdefault(row["response_id"], []).append(row)
+
+    representatives: dict[int, list[dict[str, Any]]] = {}
+    for chunk in _chunks([row["current_version_id"] for row in responses]):
+        for r in conn.execute(
+                "SELECT response_version_id, first_name, last_name, position, email_normalized, "
+                "missing_fields FROM representatives "
+                f"WHERE response_version_id IN ({', '.join('?' for _ in chunk)}) "
+                "ORDER BY response_version_id, order_index", chunk):
+            representatives.setdefault(r["response_version_id"], []).append(
+                {"first_name": r["first_name"], "last_name": r["last_name"], "position": r["position"],
+                 "email": r["email_normalized"], "missing_fields": json.loads(r["missing_fields"])})
+
+    result = []
+    for response in responses:
+        history = versions.get(response["id"], [])
+        current = next(v for v in history if v["id"] == response["current_version_id"])
+        # Manual version: the sender of the latest AI version's email up to the current one.
+        sender = current["source_sender"]
+        if current["source_email_id"] is None:
+            sender = next((v["source_sender"] for v in reversed(history)
+                           if v["source_email_id"] is not None
+                           and v["version_number"] <= current["version_number"]), None)
+        result.append({
+            "organization_id": response["organization_id"],
+            "response_id": response["id"],
+            "version_id": current["id"],
+            "version_number": current["version_number"],
+            "source": current["source"],
+            "source_provider_message_id": current["source_pid"],
+            "response_type": current["response_type"],
+            "status": current["status"],
+            "contact_email": response["invited_contact_email"],
+            "response_sender_email": sender,
+            "attending_count_stated": current["attending_count_stated"],
+            "rejection_reason": current["rejection_reason"],
+            "contact_details": json.loads(current["contact_details"]),
+            "evidence": json.loads(current["evidence"]),
+            "representatives": representatives.get(current["id"], []),
+            "missing_fields": json.loads(current["missing_fields"]),
+            "needs_manual_review": bool(response["needs_manual_review"]),
+            "review_reasons": json.loads(response["review_reasons"]),
+            "version_needs_manual_review": bool(current["needs_manual_review"]),
+            "version_review_reasons": json.loads(current["review_reasons"]),
+            "previous_versions": [
+                {"version_number": v["version_number"], "status": v["status"],
+                 "source_provider_message_id": v["source_pid"],
+                 "needs_manual_review": bool(v["needs_manual_review"]),
+                 "review_reasons": json.loads(v["review_reasons"])}
+                for v in history if v["version_number"] < current["version_number"]
+            ],
+            "updated_at": response["updated_at"],
+        })
+    return result
 
 
 def get_current_response(conn: sqlite3.Connection, organization_id: str) -> dict[str, Any] | None:
@@ -1071,56 +1285,40 @@ def get_current_response(conn: sqlite3.Connection, organization_id: str) -> dict
     ``contact_email`` is the canonical invited contact address;
     ``response_sender_email`` is who actually sent the source email.
     """
-    response = conn.execute(
-        "SELECT r.*, o.invited_contact_email FROM responses r "
-        "JOIN organizations o ON o.organization_id = r.organization_id "
-        "WHERE r.organization_id = ?", (organization_id,)).fetchone()
-    if response is None or response["current_version_id"] is None:
-        return None
-    version_row = conn.execute(
-        "SELECT * FROM response_versions WHERE id = ?", (response["current_version_id"],)).fetchone()
-    version = _version_dict(conn, version_row)
-    history = get_response_history(conn, organization_id)
-    return {
-        "organization_id": organization_id,
-        "response_id": response["id"],
-        "version_id": version["version_id"],
-        "version_number": version["version_number"],
-        "source": version["source"],
-        "source_provider_message_id": version["source_provider_message_id"],
-        "response_type": version["response_type"],
-        "status": version["status"],
-        "contact_email": response["invited_contact_email"],
-        "response_sender_email": _response_sender_email(conn, response["id"], version_row),
-        "attending_count_stated": version["attending_count_stated"],
-        "rejection_reason": version["rejection_reason"],
-        "contact_details": version["contact_details"],
-        "evidence": version["evidence"],
-        "representatives": version["representatives"],
-        "missing_fields": version["missing_fields"],
-        "needs_manual_review": bool(response["needs_manual_review"]),
-        "review_reasons": json.loads(response["review_reasons"]),
-        "version_needs_manual_review": version["needs_manual_review"],
-        "version_review_reasons": version["review_reasons"],
-        "previous_versions": [
-            {"version_number": v["version_number"], "status": v["status"],
-             "source_provider_message_id": v["source_provider_message_id"],
-             "needs_manual_review": v["needs_manual_review"], "review_reasons": v["review_reasons"]}
-            for v in history if v["version_number"] < version["version_number"]
-        ],
-        "updated_at": response["updated_at"],
-    }
+    found = _current_responses(conn, [organization_id])
+    return found[0] if found else None
 
 
 def list_current_responses(conn: sqlite3.Connection) -> list[dict[str, Any]]:
     """List the current response for every organization that has one."""
+    return _current_responses(conn)
+
+
+def search_current_responses(conn: sqlite3.Connection, *, query: str | None = None,
+                             status: str | None = None, needs_review: bool | None = None,
+                             version_review: bool | None = None) -> list[dict[str, Any]]:
+    """Filter current responses (P7.2, #36). Same shape and order as :func:`list_current_responses`.
+
+    ``query`` matches the organization ID or name. ``needs_review`` filters on the
+    organization-level (aggregated) flag; ``version_review`` filters on the current
+    version's own reasons (review item Type A, PHASE_7 design §3).
+    """
+    if status is not None:
+        _require_choice(status, RESPONSE_STATUSES, "status")
+    conditions, params = ["r.current_version_id IS NOT NULL"], []
+    if status is not None:
+        conditions.append("v.status = ?")
+        params.append(status)
+    if needs_review is not None:
+        conditions.append("r.needs_manual_review = ?")
+        params.append(1 if needs_review else 0)
+    if version_review is not None:
+        conditions.append("v.needs_manual_review = ?")
+        params.append(1 if version_review else 0)
     rows = conn.execute(
-        "SELECT organization_id FROM responses "
-        "WHERE current_version_id IS NOT NULL ORDER BY organization_id"
-    ).fetchall()
-    responses = []
-    for row in rows:
-        response = get_current_response(conn, row["organization_id"])
-        if response is not None:
-            responses.append(response)
-    return responses
+        "SELECT r.organization_id, o.organization_name FROM responses r "
+        "JOIN organizations o ON o.organization_id = r.organization_id "
+        "JOIN response_versions v ON v.id = r.current_version_id "
+        f"WHERE {' AND '.join(conditions)} ORDER BY r.organization_id", params).fetchall()
+    return _current_responses(conn, [row["organization_id"] for row in rows
+                                     if _text_matches(query, row["organization_id"], row["organization_name"])])

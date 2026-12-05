@@ -17,13 +17,13 @@ cədvəlidir; Phase 6 real Google bağlantısı və yeddi təşkilatın ilkin si
 
 | İmkan | Vəziyyət |
 |-------|----------|
-| SQLite bazası: 6 cədvəl, dəyişdirilə bilməyən tarixçə, təşkilatların idxalı | ✅ hazırdır, test olunub |
+| SQLite bazası: 7 cədvəl (sxem v2), dəyişdirilə bilməyən tarixçə, təşkilatların idxalı | ✅ hazırdır, test olunub |
 | AI Email Analyzer: bir məktubu OpenAI ilə analiz edir, **yalnız təklif** qaytarır | 🟡 hazırdır, saxta müştəri ilə test olunub; **real API ilə yoxlanılmayıb** |
 | HTTP API (FastAPI) + Swagger | ✅ hazırdır, test olunub |
-| Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə; yoxlama növbəsi yalnız oxuma üçündür |
+| Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə |
 | Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
 | Google Drive / Sheets | ✅ Real Google bağlantısı və 7 təşkilatın sinxronizasiyası yoxlanılıb; Phase 6 PR #60 `main`-ə merge edilib |
-| Tam panel və əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 manual-review dizaynı təsdiqlənib; implementasiya Phase 6 qəbulundan sonra |
+| Panel (filtrlər, CSV), məktub qutusu, əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 `feature/phase-7-dashboard-manual-review` branch-ında hazırdır və test olunub; Project Lead qəbulunu gözləyir |
 | Gmail | ❌ Phase 9 |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
 
@@ -186,6 +186,8 @@ uğurla tamamlanıb. Service Account JSON və `.env` yalnız lokal mühitdə sax
 
 Sxemi yaradır və 7 demo təşkilatı idxal edir. Təkrar işə salmaq təhlükəsizdir
 (ikinci dəfə: `0 əlavə edildi, 7 dəyişməz qaldı`). Məktubları bazaya yazmır.
+Köhnə (sxem v1) baza varsa, bootstrap onu v2-yə keçirir: yalnız
+`manual_resolutions` cədvəli əlavə olunur, mövcud məlumat dəyişmir.
 
 ## 8. API-nin işə salınması (1-ci terminal)
 
@@ -212,6 +214,21 @@ isə `400` qaytarır.
 Brauzerdə <http://127.0.0.1:8501> açılır. API işləmirsə, səhifələr bunu
 azərbaycan dilində bildirir. Dayandırmaq üçün: `Ctrl+C`.
 
+**Əl ilə baxış (Phase 7):**
+
+1. **Təşkilatlar** — status sayğacları ("Cavab gözlənilir" daxil), axtarış və
+   filtrlər, **"CSV kimi yüklə"** (`tedbir-istirakcilar.csv`).
+2. **Emal vəziyyəti** — məktubları vəziyyət, təşkilat və yoxlama səbəbinə görə
+   süzün; seçilmiş məktubun mətni və jurnalı.
+3. **Yoxlama növbəsi** — elementi seçin, qərar verin (Təsdiqlə / Düzəliş et /
+   Təşkilata bağla / Qərar ver), **"Qərarı təsdiq edirəm"** qutusunu işarələyin
+   və göndərin. Hər qərar yeni dəyişməz qeyd yaradır; köhnə versiyalar qalır.
+   Səhifə açıq ikən məlumat dəyişibsə, qərar yazılmır və səhifəni yeniləmək
+   tələb olunur.
+
+Streamlit 8501 portunda işləməlidir: API yazma sorğularını yalnız bu
+interfeysdən qəbul edir (ətraflı: [docs/API.md](docs/API.md)).
+
 ## 10. Testlər
 
 ```powershell
@@ -227,6 +244,7 @@ for exact commands and limits.
 | Fayl | Nə yoxlanılır | Say |
 |------|---------------|-----|
 | Phase 5 | Pipeline, matching, update rules, state transitions, retry, API/UI read models, CLI, E2E fixtures, security | 821 passed; 9 live OpenAI tests skipped |
+| Phase 7 | Filtrlər, CSV export, manual review servisi və API, yazma qorunması, UI formaları, E2E (`tests/test_phase7_e2e.py`) | 148 yeni test; tam suite 999 passed, 9 skipped — [Phase 7 hesabatı](docs/PHASE_7_REPORT.md) |
 | Live OpenAI | `tests/test_analyzer.py`-də canlı smoke testlər | Yalnız ayrıca aktivləşdirilərsə; uğurlu real sorğu olmadan live yoxlama sayılmır |
 
 Standart yoxlamada `RUN_LIVE_OPENAI_TESTS=0` saxlayın. Test nəticəsini
@@ -274,6 +292,8 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Qərarlar A1–A9, D1–D13 və implementasiya qeydləri |
 | [docs/API.md](docs/API.md) | Endpoint-lərin təsviri |
 | [docs/PHASE_5_WORKFLOW_DESIGN.md](docs/PHASE_5_WORKFLOW_DESIGN.md) | Phase 5-in təsdiqlənmiş axını və tətbiq qeydləri |
+| [docs/PHASE_7_MANUAL_REVIEW_DESIGN.md](docs/PHASE_7_MANUAL_REVIEW_DESIGN.md) | Phase 7 əl ilə baxış dizaynı (təsdiqlənib) |
+| [docs/PHASE_7_REPORT.md](docs/PHASE_7_REPORT.md) | Phase 7 implementasiya hesabatı |
 | [docs/SPRINT_1_FOUNDATION.md](docs/SPRINT_1_FOUNDATION.md) | Sprint 1 tələbləri və nəticələri |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | UI dizayn sistemi: rənglər, komponentlər, səhifə şablonu |
 | [docs/TEAM_WORKFLOW.md](docs/TEAM_WORKFLOW.md) | Branch, commit, PR qaydaları |
@@ -281,8 +301,9 @@ interfeysdə göstərilmir. Ətraflı: [data/demo/README.md](data/demo/README.md
 Phase 5 rəsmi qəbul edilib (PR #59, Issue #25 bağlanıb). Phase 6 real Google
 preflight və 7 təşkilatın sinxronizasiyası ilə 2026-12-04 tarixində yoxlanılıb;
 PR #60 `main`-ə merge edilib. Phase 7 manual-review dizaynı PR #61-də
-təsdiqlənib və Project Lead implementasiyaya start verib. Yunis Issues #36–#42
-üzrə başlaya bilər. Phase 8–12 hazırkı əhatəyə daxil deyil.
+təsdiqlənib; Issues #36–#42 `feature/phase-7-dashboard-manual-review`
+branch-ında implementasiya olunub və Project Lead yoxlamasını gözləyir.
+Phase 8–12 hazırkı əhatəyə daxil deyil.
 
 ### Demo məktubların emalı (Phase 5 / P5.13)
 

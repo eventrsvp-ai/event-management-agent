@@ -160,6 +160,31 @@ processing rules are unchanged. Service-account OAuth scopes are limited to
 Drive metadata read and Sheets access. Real Google API access remains
 unverified without the owner's credential file, folder ID, and spreadsheet ID.
 
+## Phase 7 implementation record (awaiting Project Lead review)
+
+Implements the approved design (PHASE_7_MANUAL_REVIEW_DESIGN.md, P7-1..P7-9);
+no new business rule. Statuses, Phase 5 update rules and the Phase 6 sheet
+mapping are unchanged. Small choices made inside the approved design, listed
+so the Project Lead can confirm or change them:
+
+1. **approve refuses a no-op** (`INVALID_DECISION`) when the recomputed
+   reasons equal the current version's reasons — it would add a version that
+   changes nothing.
+2. **correct with `expected_version_id = null`** is allowed only when the
+   organization has no response yet (first manual response).
+3. **APPLIED "created after review"** is checked as
+   `version.created_at >= time the email entered NEEDS_REVIEW`.
+4. **Allowed `Origin` is fixed** to the Streamlit UI on port 8501
+   (`127.0.0.1` / `localhost`). The UI calls the API server-to-server and
+   sends no `Origin`; the custom header and JSON-only rule still apply.
+5. **Email `reason` filter** matches the email's pending review reasons
+   (the ones that keep it in `NEEDS_REVIEW`), not its whole history.
+6. **CSV export** has one row per invited organization (23 columns, listed in
+   API.md); organizations without a response show "Cavab gözlənilir".
+7. **UI offers APPLIED** only when the organization's current version is
+   manual; otherwise it tells the reviewer to correct first. The API still
+   enforces all six APPLIED checks.
+
 ## Superseded
 
 - Earlier D6 (service account vs OAuth) → A4.
