@@ -37,7 +37,7 @@ production identity/access policy exists yet.
 
 The default Compose file deliberately does not load .env or credential
 files and does not run any live integration. After project approval, use
-an ignored local Compose override with an explicitly scoped env_file
+an ignored local Compose override named compose.override.yaml with an explicitly scoped env_file
 and read-only mounts of protected credential files readable by UID 10001.
 Do not pass keys as image build arguments, embed them in the Dockerfile,
 commit the override or paste docker inspect/config output containing secrets.
@@ -52,7 +52,7 @@ copy an active SQLite database without its WAL.
 ## Smoke test (disposable synthetic project)
 
 Run `bash docker/smoke.sh` on a machine with Docker; host port 8501 must be
-free. The script uses a distinct Compose project, builds the image, checks
+free. The script explicitly selects compose.yaml (ignoring local overrides) and uses a distinct Compose project, builds the image, checks
 both services, bootstraps only synthetic organizations, verifies no
 credentials/oracle, checks persistence, and removes only its own test
 volume. Never replace the project name with a real deployment.

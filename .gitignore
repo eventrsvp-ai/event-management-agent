@@ -29,3 +29,7 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Local container overrides may reference private credentials.
+compose.override.yaml
+compose.override.yml
