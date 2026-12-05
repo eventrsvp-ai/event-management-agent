@@ -1,7 +1,9 @@
 """AI Email Analyzer (Phase 4).
 
 Sends one email (plus optional current-response context of one organization)
-to the OpenAI Responses API with strict Structured Outputs and returns either
+to the OpenAI Responses API with strict Structured Outputs (or, when
+``OPENAI_API_STYLE=chat_completions``, to an OpenAI-compatible Chat Completions
+endpoint such as Gemini's, with the same schema) and returns either
 a structurally validated 12-key result (ARCHITECTURE §5.1) or a controlled
 error.
 
@@ -409,10 +411,36 @@ def build_request(email: EmailInput, model: str) -> dict[str, Any]:
     }
 
 
+API_STYLES = ("responses", "chat_completions")
+
+
+def build_chat_request(email: EmailInput, model: str) -> dict[str, Any]:
+    """Keyword arguments for ``client.chat.completions.create``.
+
+    Same prompt, user message, schema and limits as :func:`build_request`, for
+    OpenAI-compatible providers that offer only Chat Completions (e.g. Gemini).
+    """
+    return {
+        "model": model,
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT},
+                     {"role": "user", "content": build_user_message(email)}],
+        "response_format": {"type": "json_schema",
+                            "json_schema": {"name": SCHEMA_NAME,
+                                            "schema": copy.deepcopy(RESPONSE_SCHEMA),
+                                            "strict": True}},
+        "max_tokens": MAX_OUTPUT_TOKENS,
+        "timeout": REQUEST_TIMEOUT_SECONDS,
+    }
+
+
 def create_client(settings: Settings) -> openai.OpenAI:
-    """OpenAI client with the approved timeout and SDK retry settings."""
+    """OpenAI client with the approved timeout and SDK retry settings.
+
+    ``OPENAI_BASE_URL`` (optional) points the same SDK at an OpenAI-compatible
+    provider; empty means OpenAI itself.
+    """
     return openai.OpenAI(api_key=settings.openai_api_key, timeout=REQUEST_TIMEOUT_SECONDS,
-                         max_retries=SDK_MAX_RETRIES)
+                         max_retries=SDK_MAX_RETRIES, base_url=settings.openai_base_url or None)
 
 
 # ---------------------------------------------------------------------------
@@ -567,13 +595,24 @@ def analyze_email(email: EmailInput, *, settings: Settings | None = None,
         return _failure("CONFIGURATION_MISSING", f"not configured: {', '.join(missing)}",
                         model=model)
 
+    style = settings.openai_api_style or "responses"
+    if style not in API_STYLES:
+        return _failure("CONFIGURATION_MISSING",
+                        f"OPENAI_API_STYLE must be one of {list(API_STYLES)}", model=model)
+
     api = client if client is not None else create_client(settings)
     try:
-        response = api.responses.create(**build_request(email, settings.openai_model))
+        if style == "chat_completions":
+            response = api.chat.completions.create(**build_chat_request(email, settings.openai_model))
+        else:
+            response = api.responses.create(**build_request(email, settings.openai_model))
     except openai.OpenAIError as exc:
         code, detail = _map_api_error(exc)
         return _failure(code, detail, model=model,
                         request_id=getattr(exc, "request_id", None), secrets=secrets)
+
+    if style == "chat_completions":
+        return _chat_result(response, model=model, secrets=secrets)
 
     request_id = getattr(response, "_request_id", None)
     model = getattr(response, "model", None) or model
@@ -593,6 +632,35 @@ def analyze_email(email: EmailInput, *, settings: Settings | None = None,
         return _failure("REFUSED", "model refused the request", model=model, request_id=request_id)
 
     text = getattr(response, "output_text", None)
+    return _parse_output(text, model=model, request_id=request_id)
+
+
+def _chat_result(response: Any, *, model: str | None,
+                 secrets: tuple[str, ...]) -> AnalysisResult:
+    """Interpret a Chat Completions response with the same rules as the Responses path."""
+    request_id = getattr(response, "_request_id", None)
+    model = getattr(response, "model", None) or model
+    choices = getattr(response, "choices", None)
+    if not choices:
+        return _failure("API_ERROR", "response contains no choices",
+                        model=model, request_id=request_id, secrets=secrets)
+    choice = choices[0]
+    finish_reason = getattr(choice, "finish_reason", None)
+    message = getattr(choice, "message", None)
+    if finish_reason == "length":
+        return _failure("INCOMPLETE", "response incomplete (reason=max_output_tokens)",
+                        model=model, request_id=request_id, secrets=secrets)
+    if finish_reason == "content_filter" or getattr(message, "refusal", None):
+        return _failure("REFUSED", "model refused the request", model=model, request_id=request_id)
+    if finish_reason != "stop":
+        # Only a normally finished answer is usable (tool calls, unknown or missing reasons are not).
+        return _failure("API_ERROR", f"finish_reason {finish_reason!r} is not 'stop'",
+                        model=model, request_id=request_id, secrets=secrets)
+    return _parse_output(getattr(message, "content", None), model=model, request_id=request_id)
+
+
+def _parse_output(text: Any, *, model: str | None, request_id: str | None) -> AnalysisResult:
+    """Parse and structurally validate the model's JSON text (shared by both API styles)."""
     if not isinstance(text, str) or not text.strip():
         return _failure("INVALID_OUTPUT", "response contains no output text",
                         model=model, request_id=request_id)
