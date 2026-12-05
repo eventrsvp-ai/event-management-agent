@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from math import ceil
 from time import perf_counter
+from types import SimpleNamespace
 
 from app.analyzer import analyze_email, create_client
 
@@ -81,7 +82,7 @@ class LiveAnalyzer:
         started = perf_counter()
         with create_client(settings) as client:
             measured = MeasuredResponses(client.responses)
-            result = analyze_email(email, settings=settings, client=measured)
+            result = analyze_email(email, settings=settings, client=SimpleNamespace(responses=measured))
         self.last = {
             "seconds": round(perf_counter() - started, 6),
             "logical_requests": measured.calls,
