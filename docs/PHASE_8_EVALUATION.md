@@ -76,12 +76,14 @@ separate. The CLI never exposes a fake-success mode.
 
 | Evidence | Status |
 |---|---|
-| Evaluator unit tests | Added; execution evidence required |
-| Full repository regression / pip check | Pending CI |
+| Evaluator / integration tests | Offline focused suite passed; see [QA report](PHASE_8_QA_REPORT.md) |
+| Full repository regression / pip check | 874 passed, 9 skipped; pip check clean; local result, CI pending |
+| Pull request / GitHub Actions CI | Pending; no PR opened or remote CI result verified |
 | Live API credentials/model | Project-selected model pending; not verified |
 | Live analyzer accuracy | Not measured |
 | Live workflow accuracy | Not measured |
-| QA analysis / repeat runs | Pending actual results |
+| QA analysis / repeat runs | Pre-live report created; actual analysis pending live results |
+| Performance / cost report | Created with unavailable live measurements marked null |
 | Project Lead acceptance | Pending |
 
 Proposed conservative target: all nine raw cases and ten workflow cases
@@ -142,3 +144,7 @@ and obtain Project Lead approval. The approved synthetic oracle is not
 changed to make scores pass.
 
 The report preserves the three supplied tariff values and the returned model identifier per request. Verify that the rates match the actual model; no cost estimate establishes the provider invoice. Evidence-category matching is a mechanical check, not proof of semantic entailment; review the actual evidence locally for final acceptance.
+
+Pre-live summaries: [QA Analysis Report](PHASE_8_QA_REPORT.md) and
+[Performance and Cost Report](PHASE_8_PERFORMANCE_COST_REPORT.md). They are
+not final acceptance reports and must be updated only from verified runs.

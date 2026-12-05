@@ -3,6 +3,7 @@
 No real external request or persistent database is used.
 """
 from copy import deepcopy
+from ipaddress import ip_address
 
 import openai
 import pytest
@@ -20,10 +21,38 @@ from tests.test_sheets_sync import FakeDrive, FakeSheets, settings, sync_current
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch):
     import socket
-    def blocked(*args, **kwargs):
-        raise AssertionError("Outbound network is forbidden")
-    monkeypatch.setattr(socket.socket, "connect", blocked)
-    monkeypatch.setattr(socket, "create_connection", blocked)
+
+    socket_connect = socket.socket.connect
+    create_connection = socket.create_connection
+
+    def is_loopback(address):
+        host = address[0] if isinstance(address, tuple) else address
+        if host == "localhost":
+            return True
+        try:
+            return ip_address(host).is_loopback
+        except ValueError:
+            return False
+
+    def guarded_connect(connection, address):
+        if not is_loopback(address):
+            raise AssertionError("Outbound network is forbidden")
+        return socket_connect(connection, address)
+
+    def guarded_create_connection(address, *args, **kwargs):
+        if not is_loopback(address):
+            raise AssertionError("Outbound network is forbidden")
+        return create_connection(address, *args, **kwargs)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket, "create_connection", guarded_create_connection)
+
+
+def test_network_guard_blocks_non_loopback_hosts():
+    import socket
+
+    with pytest.raises(AssertionError, match="Outbound network is forbidden"):
+        socket.create_connection(("api.openai.com", 443))
 
 
 def test_demo_pipeline_to_api_and_google_projection(client, api_db):
