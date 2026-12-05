@@ -9,7 +9,9 @@ import os
 
 from app import db
 from app.agent import load_demo_emails, process_email
-from app.analyzer import analyze_email
+from app.analyzer import ERROR_CODES, analyze_email
+from tests.phase8_metrics import LiveAnalyzer, Pricing, performance_summary, classification_matrix
+from time import perf_counter
 from app.config import load_settings
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -146,7 +148,7 @@ def score(rows, key):
     }
 
 
-def evaluate(settings, *, analyzer=None):
+def evaluate(settings, *, analyzer=None, pricing=None):
     """Replay actual outputs through the workflow in a disposable database.
 
     Only a test may inject a fake analyzer. The CLI always uses the real one.
@@ -154,7 +156,7 @@ def evaluate(settings, *, analyzer=None):
     text, raw output, extracted values, or exception details.
     """
     emails, cases = load_cases()
-    analyze = analyzer if analyzer is not None else analyze_email
+    analyze = analyzer if analyzer is not None else LiveAnalyzer(settings, pricing=pricing)
     rows = []
     calls = 0
     with TemporaryDirectory(prefix="phase8-") as directory:
@@ -166,6 +168,7 @@ def evaluate(settings, *, analyzer=None):
                 pid = email.provider_message_id
                 expected = cases[pid]
                 outputs = []
+                started = perf_counter()
 
                 def capture(email_input, *, settings):
                     nonlocal calls
@@ -185,6 +188,11 @@ def evaluate(settings, *, analyzer=None):
                        if ai_expected is not None else None)
                 workflow = compare_workflow(result, current, duplicate_of, expected)
                 workflow["analyzer_call_count"] = len(outputs) == (1 if ai_expected is not None else 0)
+                actual = outputs[0] if outputs else None
+                actual_status = (actual.output.get("status") if actual and actual.ok and isinstance(actual.output, dict) else "UNUSABLE")
+                if actual_status not in (None, "CONFIRMED", "REJECTED", "PARTIAL", "NEEDS_REVIEW", "UNUSABLE"):
+                    actual_status = "INVALID"
+                error = actual.error_code if actual and not actual.ok else None
                 rows.append({
                     "id": pid, "scenario": expected["scenario"], "language": expected["language"],
                     "analysis": raw, "workflow": workflow,
@@ -192,6 +200,11 @@ def evaluate(settings, *, analyzer=None):
                     "workflow_mismatches": [k for k, ok in workflow.items() if not ok],
                     "actual_state": result.final_state,
                     "analysis_attempts": len(outputs),
+                    "expected_status": expected["expected_status"],
+                    "actual_status": actual_status if ai_expected is not None else None,
+                    "error_code": error if error in ERROR_CODES else ("UNKNOWN" if error else None),
+                    "workflow_seconds": round(perf_counter() - started, 6),
+                    "provider": analyze.last if analyzer is None and outputs else None,
                 })
         finally:
             conn.close()
@@ -206,6 +219,9 @@ def evaluate(settings, *, analyzer=None):
             language: score([row for row in rows if row["language"] == language], "analysis")
             for language in sorted({row["language"] for row in rows})
         },
+        "performance": performance_summary(rows),
+        "status_confusion_matrix": classification_matrix(rows),
+        "problem_cases": [row["id"] for row in rows if row["analysis_mismatches"] or row["workflow_mismatches"]],
         "cases": rows,
         "all_checks_passed": all(all(row["workflow"].values()) and
                                  (row["analysis"] is None or all(row["analysis"].values()))
@@ -216,13 +232,20 @@ def evaluate(settings, *, analyzer=None):
 def main():
     parser = argparse.ArgumentParser(description="Sintetik AI dəqiqlik qiymətləndirməsi")
     parser.add_argument("--live", action="store_true", help="Real OpenAI sorğularını aktivləşdir")
+    parser.add_argument("--input-price", help="USD / 1M uncached input tokens")
+    parser.add_argument("--cached-input-price", help="USD / 1M cached input tokens")
+    parser.add_argument("--output-price", help="USD / 1M output tokens")
     args = parser.parse_args()
+    try:
+        pricing = Pricing.from_arguments(args.input_price, args.cached_input_price, args.output_price)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not args.live or os.getenv("RUN_LIVE_OPENAI_TESTS") != "1":
         parser.error("--live və RUN_LIVE_OPENAI_TESTS=1 tələb olunur")
     settings = load_settings()
     if not settings.openai_api_key or not settings.openai_model:
         parser.error("OPENAI_API_KEY və OPENAI_MODEL lokal mühitdə konfiqurasiya edilməlidir")
-    report = evaluate(settings)
+    report = evaluate(settings, pricing=pricing)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["all_checks_passed"] else 1
 

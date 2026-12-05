@@ -92,3 +92,51 @@ Ten curated synthetic cases are insufficient to establish generalization.
 Repeat evaluation after model/prompt changes; investigate mismatches by
 field and language before claiming acceptance. No database/schema,
 production analyzer, API, UI, or dependency changes are included.
+
+
+## Roadmap additions: integration, reliability, performance and cost
+
+The supplied roadmap also requires end-to-end integration, API failure
+handling, performance and cost evaluation. The preparation includes:
+
+- Real pipeline + structured-output parser (fake SDK response) + SQLite +
+  FastAPI + fake Google Drive/Sheets synchronization of all seven current
+  responses; checks stable IDs, status/review consistency, duplicate
+  suppression and correction history. Existing Streamlit AppTest integration
+  and other Phase 0–6 regressions run in the full suite.
+- Offline failure injection for timeout, connection failure, rate limiting,
+  authentication errors and malformed model output. Existing security tests
+  cover prompt delimiters, conflicting data and untrusted content.
+- Per-case mismatch list, expected/actual status confusion matrix (including
+  unusable output), end-to-end duration and provider latency (mean, p95
+  nearest rank, maximum), observed input/cached/output token usage.
+- Optional cost estimates based on explicitly supplied USD-per-million
+  rates, not hard-coded or guessed model prices. Specify all three rates
+  for the selected model, including a zero cached rate only if appropriate:
+  `python -m tests.phase8_evaluation --live --input-price RATE --cached-input-price RATE --output-price RATE`.
+  Missing usage or pricing is null, never zero. SDK retries and failed
+  requests may incur unreported charges. Estimates are not billing totals.
+
+Phase 7 dashboard/manual-review integration must be repeated after PR #63
+is merged and accepted; this branch does not merge or modify that PR.
+Phase 9+ functionality is not implemented here. No real latency, cost or
+accuracy results are asserted before a live run; local workflow timing is
+environment-specific and not a production benchmark.
+
+### Result reporting checklist
+
+| Item | Evidence |
+|---|---|
+| All currently integrated phases | Full CI suite + cross-layer synthetic regression |
+| Phase 7 integration | Pending accepted Phase 7 base |
+| Status / extraction / language / review metrics | JSON field scores and confusion matrix |
+| Security / duplicate / correction | Fixture replay and regression tests |
+| API failures | Offline failure injection; actual live errors recorded by safe code |
+| Performance | Per-case workflow and live-provider timing |
+| Cost | Observed token totals and optional tariff-based estimates |
+| Problems | Problem case IDs and mismatch field names; human semantic review pending live run |
+
+For acceptance, archive the live JSON report locally, investigate every
+problem case, record model and tariffs used, compare repeat-run results,
+and obtain Project Lead approval. The approved synthetic oracle is not
+changed to make scores pass.
