@@ -58,6 +58,17 @@ def test_complete_fixture_replay_is_not_live():
     assert report["all_checks_passed"]
     assert report["cases"][-1]["analysis"] is None
     assert report["cases"][-1]["analysis_attempts"] == 0
+    assert report["provider"] == "api.openai.com" and report["api_style"] == "responses"
+
+
+def test_report_records_compatible_provider_without_secrets():
+    from dataclasses import replace
+    settings = replace(SETTINGS, openai_base_url="https://generativelanguage.test/v1beta/openai/",
+                       openai_api_style="chat_completions")
+    report = evaluate(settings, analyzer=fixture_analyzer())
+    assert report["provider"] == "generativelanguage.test"
+    assert report["api_style"] == "chat_completions"
+    assert settings.openai_api_key not in str(report)
 
 
 def test_wrong_classification_and_injection_flag_are_detected():
@@ -102,3 +113,11 @@ def test_live_cli_is_opt_in(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
+
+
+def test_delay_pauses_between_emails_but_not_before_first_and_not_in_timings():
+    pauses = []
+    report = evaluate(SETTINGS, analyzer=fixture_analyzer(), delay_seconds=7, pause=pauses.append)
+    assert pauses == [7] * (len(report["cases"]) - 1)
+    assert report["delay_seconds_between_emails"] == 7
+    assert all(row["workflow_seconds"] < 7 for row in report["cases"])
