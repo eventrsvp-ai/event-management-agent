@@ -1,5 +1,5 @@
 import sqlite3
-from pathlib import Path
+from contextlib import closing
 import pytest
 
 from app import bootstrap, db
@@ -14,14 +14,18 @@ def test_backup_includes_committed_wal_and_restores_to_new_file(tmp_path):
     conn = db.connect(source)
     try:
         conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("UPDATE organizations SET organization_name=? WHERE organization_id=?",
-                     ("Synthetic updated name", "ORG-001"))
+        db.insert_email(conn, source="demo", provider_message_id="wal-test",
+                        rfc_message_id=None, thread_id="test-thread",
+                        sender_email="sender@example.test", subject="Synthetic subject",
+                        body="Synthetic WAL content", received_at="2026-12-05T10:00:00Z",
+                        content_fingerprint="a" * 64)
+        assert source.with_name(source.name + "-wal").exists()
         backup = tmp_path / "backup.db"
         restored = tmp_path / "restored.db"
         copy_verified(source, backup)
         copy_verified(backup, restored)
-        with sqlite3.connect(restored) as check:
-            assert check.execute("SELECT organization_name FROM organizations WHERE organization_id='ORG-001'").fetchone()[0] == "Synthetic updated name"
+        with closing(sqlite3.connect(restored)) as check:
+            assert check.execute("SELECT body FROM emails WHERE provider_message_id='wal-test'").fetchone()[0] == "Synthetic WAL content"
         assert source.exists()
     finally:
         conn.close()
