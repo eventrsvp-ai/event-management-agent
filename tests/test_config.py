@@ -5,6 +5,8 @@ from app.config import load_settings
 ENV_VARS = (
     "OPENAI_API_KEY",
     "OPENAI_MODEL",
+    "OPENAI_BASE_URL",
+    "OPENAI_API_STYLE",
     "DATABASE_PATH",
     "GOOGLE_SERVICE_ACCOUNT_FILE",
     "GOOGLE_DRIVE_FOLDER_ID",
@@ -96,3 +98,16 @@ def test_api_key_hidden_from_repr(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-secret-value")
     settings = load_settings(env_file=None)
     assert "test-secret-value" not in repr(settings)
+
+
+def test_gmail_config_and_repr(monkeypatch):
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("GMAIL_TOKEN_FILE", "private-token-path.json")
+    monkeypatch.setenv("GMAIL_MAILBOX", "private-mailbox@example.test")
+    monkeypatch.setenv("GMAIL_LABEL_ID", "Label_123")
+    settings = load_settings(env_file=None)
+    assert settings.gmail_token_file == "private-token-path.json"
+    assert settings.gmail_mailbox == "private-mailbox@example.test"
+    assert settings.gmail_label_id == "Label_123"
+    assert "private-token-path.json" not in repr(settings)
+    assert "private-mailbox@example.test" not in repr(settings)

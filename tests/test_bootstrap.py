@@ -38,7 +38,7 @@ def test_bootstrap_creates_no_emails_or_responses(tmp_path):
     bootstrap.run(path)
     counts = _counts(path)
     assert counts == {"organizations": 7, "emails": 0, "responses": 0, "response_versions": 0,
-                      "representatives": 0, "processing_logs": 0}
+                      "representatives": 0, "processing_logs": 0, "manual_resolutions": 0}
 
 
 def test_main_reports_in_azerbaijani(tmp_path, monkeypatch, capsys):

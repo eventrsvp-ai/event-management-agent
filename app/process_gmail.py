@@ -37,6 +37,11 @@ def main():
     settings = load_settings()
     if args.apply and not (settings.openai_api_key and settings.openai_model):
         parser.error("OpenAI konfiqurasiyası tələb olunur; baza dəyişdirilmədi")
+    # Phase 8 supports third-party OpenAI-compatible endpoints. Consent to
+    # OpenAI is not consent to those providers; fail before accessing Gmail.
+    if args.apply and (settings.openai_base_url.rstrip("/") not in ("", "https://api.openai.com/v1")
+                       or settings.openai_api_style != "responses"):
+        parser.error("Gmail emalı yalnız təsdiqlənmiş OpenAI Responses API ilə mümkündür")
     try:
         service = create_service(settings)
         try:

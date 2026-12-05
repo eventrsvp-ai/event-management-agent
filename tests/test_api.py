@@ -60,10 +60,15 @@ def test_openapi_document(client):
         "/api/v1/demo/emails/{provider_message_id}": {"get"},
         "/api/v1/analyze": {"post"},
         "/api/v1/responses": {"get"},
+        "/api/v1/responses/export.csv": {"get"},
         "/api/v1/responses/{organization_id}": {"get"},
         "/api/v1/emails": {"get"},
         "/api/v1/emails/{email_id}": {"get"},
         "/api/v1/review-queue": {"get"},
+        "/api/v1/review/responses/{organization_id}/approve": {"post"},
+        "/api/v1/review/responses/{organization_id}/correct": {"post"},
+        "/api/v1/review/emails/{email_id}/match": {"post"},
+        "/api/v1/review/emails/{email_id}/resolve": {"post"},
     }
     assert {path: set(ops) for path, ops in spec["paths"].items()} == expected
     for path, operations in spec["paths"].items():
@@ -75,7 +80,7 @@ def test_openapi_document(client):
     assert "422" in analyze["responses"]
     assert "examples" in spec["components"]["schemas"]["AnalyzeRequest"]
     assert {t["name"] for t in spec["tags"]} == {
-        "Sistem", "Təşkilatlar", "Demo e-poçtlar", "Analiz", "Emal nəticələri",
+        "Sistem", "Təşkilatlar", "Demo e-poçtlar", "Analiz", "Emal nəticələri", "Əl ilə baxış",
     }
 
 

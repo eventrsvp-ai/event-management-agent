@@ -236,3 +236,23 @@ def test_cli_requires_explicit_openai_consent(monkeypatch):
     with pytest.raises(SystemExit) as exc:
         main()
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize("base_url,style", [
+    ("https://generativelanguage.googleapis.com/v1beta/openai/", "chat_completions"),
+    ("https://api.groq.com/openai/v1", "responses"),
+    ("", "chat_completions"),
+])
+def test_cli_blocks_unapproved_provider_before_gmail_access(monkeypatch, base_url, style):
+    from dataclasses import replace
+    from app import process_gmail
+    monkeypatch.setattr("sys.argv", ["process_gmail", "--query", "after:2026/12/01",
+                                    "--apply", "--allow-openai"])
+    monkeypatch.setattr(process_gmail, "load_settings", lambda: replace(
+        SETTINGS, openai_base_url=base_url, openai_api_style=style))
+    service = Mock(side_effect=AssertionError("Gmail must not be accessed"))
+    monkeypatch.setattr(process_gmail, "create_service", service)
+    with pytest.raises(SystemExit) as exc:
+        process_gmail.main()
+    assert exc.value.code == 2
+    service.assert_not_called()

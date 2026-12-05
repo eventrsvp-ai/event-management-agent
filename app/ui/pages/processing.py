@@ -1,4 +1,7 @@
-"""Emal vəziyyəti — bazada saxlanmış məktublar və onların emal vəziyyəti (API vasitəsilə).
+"""Emal vəziyyəti — məktublar qutusu: saxlanmış məktublar, emal vəziyyəti və jurnal (API vasitəsilə).
+
+Phase 7 (#38): axtarış və filtrlər API-nin `/emails` parametrləri ilə işləyir (vəziyyət,
+təşkilata bağlılıq, yoxlama səbəbi). Məktubun mətni yalnız `st.text` ilə göstərilir.
 
 Səhifə yalnız oxuyur: emal komanda sətrindən başladılır, interfeys heç nə emal etmir.
 Jurnalda yalnız addım, nəticə və vaxt göstərilir (API AI çıxışını və xəta mətnini vermir).
@@ -74,20 +77,41 @@ else:
     col3.metric("Yoxlama gözləyir", states["NEEDS_REVIEW"], icon=":material/flag:", border=True)
     col4.metric("Alınmadı", states["FAILED"], icon=":material/error:", border=True)
 
-    st.dataframe(
-        [{"ID": item["email_id"], "Məktub": item["provider_message_id"],
-          "Vəziyyət": labels.processing_state(item["processing_state"])[0],
-          "Göndərən": item["sender_email"], "Mövzu": item["subject"] or "—",
-          "Təşkilat": item["matched_organization_id"] or "—",
-          "Uyğunlaşdırma": labels.match_method(item["match_method"]),
-          "Alınıb": labels.timestamp(item["received_at"])} for item in items],
-        hide_index=True, width="stretch", column_config=COLUMN_CONFIG)
+    st.subheader("Məktublar qutusu")
+    filters = st.columns([3, 2, 2, 3])
+    search = filters[0].text_input("Axtarış", placeholder="Göndərən, mövzu və ya məktub ID-si")
+    state = filters[1].selectbox("Vəziyyət", [None, *labels.PROCESSING_STATES],
+                                 format_func=lambda c: "Hamısı" if c is None else labels.processing_state(c)[0])
+    matched = filters[2].selectbox("Təşkilat", [None, True, False], format_func=lambda v: (
+        "Hamısı" if v is None else "Bağlanıb" if v else "Bağlanmayıb"))
+    reason = filters[3].selectbox("Yoxlama səbəbi", [None, *labels.REVIEW_REASONS],
+                                  format_func=lambda c: "Hamısı" if c is None else labels.review_reason(c))
+    filtered = (api_client.list_emails(q=search.strip() or None, state=state, matched=matched,
+                                       reason=reason)
+                if (search.strip() or state or matched is not None or reason) else result)
+    if not filtered.ok:
+        show_api_error(filtered.error)
+        shown = []
+    else:
+        shown = filtered.data["items"]
+        st.caption(f"Göstərilir: {len(shown)} / {len(items)}")
+    if shown:
+        st.dataframe(
+            [{"ID": item["email_id"], "Məktub": item["provider_message_id"],
+              "Vəziyyət": labels.processing_state(item["processing_state"])[0],
+              "Göndərən": item["sender_email"], "Mövzu": item["subject"] or "—",
+              "Təşkilat": item["matched_organization_id"] or "—",
+              "Uyğunlaşdırma": labels.match_method(item["match_method"]),
+              "Alınıb": labels.timestamp(item["received_at"])} for item in shown],
+            hide_index=True, width="stretch", column_config=COLUMN_CONFIG)
+    elif filtered.ok:
+        empty_state("Filtrlərə uyğun məktub yoxdur.")
     if any(item["processing_state"] in ATTENTION_STATES for item in items):
         st.page_link(PAGE_REVIEW_QUEUE, label="Yoxlama növbəsinə keç",
                      icon=":material/rule:")
 
     st.subheader("Məktubun təfərrüatları")
-    by_id = {item["email_id"]: item for item in items}
+    by_id = {item["email_id"]: item for item in (shown or items)}
     selected = st.selectbox("Məktub", list(by_id), format_func=lambda email_id: (
         f"#{email_id} · {by_id[email_id]['provider_message_id']} · "
         f"{labels.processing_state(by_id[email_id]['processing_state'])[0]}"))

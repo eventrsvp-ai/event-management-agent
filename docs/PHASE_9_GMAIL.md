@@ -59,7 +59,11 @@ GMAIL_LABEL_ID is a custom Gmail API label ID (Label_ followed by digits),
 not its display name. Confirm project ownership and data-processing consent.
 No real email should be sent to OpenAI without explicit approval of the
 data-processing purpose and retention rules; the CLI requires a separate
-consent flag. Do not point it at a personal inbox or a production DB for QA.
+consent flag. After Phase 8 integration, real Gmail processing is restricted
+to the official OpenAI Responses API (empty OPENAI_BASE_URL or
+https://api.openai.com/v1, OPENAI_API_STYLE=responses). Gemini, Groq and
+other compatible endpoints are not authorized by --allow-openai; the CLI
+rejects them before accessing Gmail. Preview and account checks remain available. Do not point it at a personal inbox or a production DB for QA.
 
 ## Commands
 
@@ -101,3 +105,12 @@ from mocks. No Phase 7/8 work is modified by this proposal.
 
 API references: https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages
 and https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/list.
+
+## Integration checkpoint — 2026-12-05
+
+Phase 7 and Phase 8 commits are integrated into this PR branch without
+replacing their configuration or tests. Added regression coverage for Gmail
+configuration and rejection of unapproved AI providers. Fresh combined CI
+results must be checked against the new head; the previous 873 passed / 9
+skipped result is historical. Dedicated mailbox, event label, OAuth grant,
+controlled live preview/processing and Project Lead acceptance remain pending.

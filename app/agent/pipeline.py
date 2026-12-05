@@ -85,6 +85,20 @@ def _fail(conn, eid, code, detail=""):
     return _result(conn, eid, "failed", error_code=code)
 
 
+def ordering_watermark(conn, organization_id: str) -> str | None:
+    """Provider ``received_at`` of the latest AI version's source email (Phase 7, P7-3).
+
+    A manual version does not move the watermark: new emails are still ordered by
+    the provider time of the last email the AI applied, never by processing order.
+    Without any AI version the result is None, which keeps the conservative
+    OUT_OF_ORDER_CONFLICT policy; no provider time is invented.
+    """
+    for version in reversed(db.get_response_history(conn, organization_id)):
+        if version["source"] == "ai" and version["source_email_id"] is not None:
+            return db.get_email(conn, version["source_email_id"])["received_at"]
+    return None
+
+
 def _version_token(conn, candidate):
     current = db.get_current_response(conn, candidate.organization_id) if candidate else None
     return current["version_id"] if current else None
@@ -181,12 +195,7 @@ def run_received(conn, email_id: int, email: IncomingEmail, *, dependencies: Pro
             current = db.get_current_response(conn, org)
             previous_stamp = None
             if current is not None:
-                version = db.get_response_history(conn, org)[-1]
-                previous_email = db.get_email(conn, version["source_email_id"]) if version["source_email_id"] is not None else None
-                # Phase 7 (#40) must define the ordering of manual versions.
-                # Without a source-email timestamp, keep the conservative
-                # OUT_OF_ORDER_CONFLICT policy; do not invent a provider time.
-                previous_stamp = previous_email["received_at"] if previous_email else None
+                previous_stamp = ordering_watermark(conn, org)
             decision = decide_update(p, current, received_at=email.received_at, current_received_at=previous_stamp)
             if decision.action == "needs_review":
                 return _review(conn, email_id, "APPLY_UPDATE", decision.reasons)

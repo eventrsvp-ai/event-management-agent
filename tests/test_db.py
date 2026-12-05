@@ -91,6 +91,7 @@ def test_init_creates_tables_indexes_triggers_and_version(conn):
         "trg_versions_insert_rules", "trg_versions_no_update", "trg_versions_no_delete",
         "trg_representatives_open_version_only", "trg_representatives_no_update",
         "trg_representatives_no_delete", "trg_logs_no_update", "trg_logs_no_delete",
+        "trg_resolutions_insert_rules", "trg_resolutions_no_update", "trg_resolutions_no_delete",
     }
     assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
 
