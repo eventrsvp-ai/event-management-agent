@@ -1,0 +1,19 @@
+# Local development/demo only. Never expose publicly without Phase 10 approval.
+services:
+  event-agent:
+    build: .
+    init: true
+    environment:
+      DATABASE_PATH: /var/lib/event-agent/event_agent.db
+      API_BASE_URL: http://127.0.0.1:8000
+    ports:
+      - "127.0.0.1:8501:8501"
+    volumes:
+      - event-data:/var/lib/event-agent
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+volumes:
+  event-data:

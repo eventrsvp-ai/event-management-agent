@@ -1,0 +1,27 @@
+# Allowlist build context; private files and oracle never enter the image.
+**
+!Dockerfile
+!requirements.txt
+!app/
+!app/**
+!data/
+!data/demo/
+!data/demo/organizations.csv
+!data/demo/emails.json
+!.streamlit/
+!.streamlit/config.toml
+!docker/
+!docker/local_runtime.py
+**/__pycache__/
+**/*.pyc
+**/.env
+**/*.env
+**/credentials/
+**/secrets/
+**/token.json
+**/*service-account*.json
+**/eventrsvp-ai-*.json
+**/*.db
+**/*.db-*
+**/*.sqlite
+**/*.sqlite3

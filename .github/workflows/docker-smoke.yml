@@ -1,0 +1,29 @@
+name: Local Docker smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose.yaml
+      - docker/**
+      - app/**
+      - requirements.txt
+      - .streamlit/**
+      - .github/workflows/docker-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clean Docker build and disposable synthetic smoke
+        run: bash docker/smoke.sh
+      - name: Show sanitized Compose status on failure
+        if: failure()
+        run: docker ps --format '{{.Names}} {{.Status}}'
