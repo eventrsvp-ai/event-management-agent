@@ -6,6 +6,7 @@ Every form needs the confirm box; success refreshes the queue; errors come from 
 
 import hashlib
 
+from streamlit.proto.WidgetStates_pb2 import WidgetState
 from streamlit.testing.v1 import AppTest
 
 from app import db
@@ -248,3 +249,29 @@ def test_own_decision_moves_the_picker_to_a_real_item_without_the_gone_hint(proc
     box = next(b for b in at.selectbox if b.label == "Element")
     assert "ORG-004" not in box.format_func(box.value)
     assert _version(processed, "ORG-004") != v
+
+
+def test_resolve_right_after_match_in_the_same_page(processed, api_db):
+    """Manual QA: matching changed the picker label, so the next submit crashed (IndexError)."""
+    email_id = _seed_unmatched(api_db, "queue-match-then-resolve")
+    at = _select(_queue_page(), f"Məktub #{email_id}")
+    box = next(b for b in at.selectbox if b.label == "Element")
+    shown = box.format_func(box.value)                # the label the browser keeps showing
+    at.selectbox(key=f"match-{email_id}-organization").set_value("ORG-003")
+    at.checkbox(key=f"match-{email_id}-confirm").check()
+    at.button(key=f"match-{email_id}-submit").click().run()
+    assert any("təşkilata bağlandı" in s.value for s in at.success)
+    assert any("**Təşkilat:**" in m.value and "003" in m.value for m in at.markdown)  # place in the form
+
+    # The browser sends back the label it shows, not the option value. AppTest would send
+    # the newly formatted label, so send the old one, as the browser does.
+    box = next(b for b in at.selectbox if b.label == "Element")
+    box.__class__ = type("BrowserSelectbox", (type(box),), {
+        "_widget_state": property(lambda self: WidgetState(id=self.id, string_value=shown))})
+    key = f"resolve-{email_id}"                       # no new pick: same page, as in the browser
+    at.radio(key=f"{key}-outcome").set_value("NO_CHANGE")
+    at.checkbox(key=f"{key}-confirm").check()
+    at.button(key=f"{key}-submit").click().run()
+    assert not at.exception
+    assert any("Qərar yadda saxlanıldı" in s.value for s in at.success)
+    assert processed.get(f"/api/v1/emails/{email_id}").json()["processing_state"] == "NO_CHANGE"

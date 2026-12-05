@@ -29,8 +29,10 @@ DESCRIPTION = """
   `X-Event-Agent-Request: 1` başlığı, JSON məzmun, başqa saytdan gələn `Origin` rədd edilir.
   Hər qərar yeni dəyişməz qeyd yaradır; köhnə versiyalar dəyişmir.
 - `/analyze` yalnız AI analiz **təklifi** qaytarır; biznes qaydaları (Phase 5) tətbiq olunmur.
-- Autentifikasiya yoxdur: yalnız lokal inkişaf üçün (`127.0.0.1`). Gmail və Google Sheets
-  inteqrasiyası hələ hazır deyil.
+- Google Sheets inteqrasiyası hazırdır (Phase 6): sinxronizasiya yalnız ayrıca
+  `python -m app.sync_sheets` əmri ilə, API-dən deyil.
+- Gmail inteqrasiyası hələ yoxdur (Phase 9); indi yalnız sintetik demo məktublar emal olunur.
+- Autentifikasiya yoxdur: yalnız lokal inkişaf üçün (`127.0.0.1`).
 """
 
 

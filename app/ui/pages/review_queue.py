@@ -190,6 +190,7 @@ def _show_email(email_id: int) -> dict | None:
     email = detail.data
     st.markdown(f"**Göndərən:** {plain_text(email['sender_email'])}  \n"
                 f"**Mövzu:** {plain_text(email['subject'] or '(mövzu yoxdur)')}  \n"
+                f"**Təşkilat:** {plain_text(email['matched_organization_id'] or 'tapılmadı')}  \n"
                 f"**Alınıb:** {labels.timestamp(email['received_at'])}")
     with st.expander("Məktubun mətni", icon=":material/mail:"):
         st.text(email["body"])  # plain text: email content is never rendered as Markdown
@@ -362,14 +363,16 @@ else:
                       else f"email:{item['email_id']}"): (kind, item) for kind, item in actionable}
 
             def _describe(item_id: str) -> str:
+                # The browser sends back the label, not the id, so a label must never change
+                # while its item stays in the queue (no match status here: it changes on match).
                 kind, item = by_id[item_id]
                 if kind == "response":
                     return f"Cavab · {item['organization_id']} · {item['organization_name']}"
-                place = item["matched_organization_id"] or "təşkilat tapılmadı"
-                return f"Məktub #{item['email_id']} · {item['provider_message_id']} · {place}"
+                return f"Məktub #{item['email_id']} · {item['provider_message_id']}"
 
             previous = st.session_state.get(SELECT_KEY)
-            if previous is not None and previous not in by_id and not decided:
+            if (isinstance(previous, str) and previous.startswith(("response:", "email:"))
+                    and previous not in by_id and not decided):
                 # Resolved elsewhere (another tab or reviewer). Its form is gone, so a
                 # submit from the old page could not run: say so instead of dropping it.
                 st.session_state.pop(f"seen-{previous.split(':', 1)[1]}", None)

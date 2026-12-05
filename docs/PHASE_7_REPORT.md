@@ -1,7 +1,8 @@
 # Phase 7 Report — Dashboard and Manual Review (Issues #36–#42)
 
 **Status:** implemented and tested on branch
-`feature/phase-7-dashboard-manual-review` (PR #63, open, not merged).
+`feature/phase-7-dashboard-manual-review`. The branch is pushed to GitHub and
+PR #63 is open against `main` (not merged).
 **Awaiting Project Lead review and acceptance.** This report is the evidence
 for #42 (P7.8); it is not an acceptance decision.
 
@@ -49,10 +50,10 @@ New Phase 7 test files (collected tests):
 | `tests/test_api_review_actions.py` | 26 | Write routes, Origin/header/content-type protection, error codes, no CORS |
 | `tests/test_ui_dashboard.py` | 7 | Status counts, filters, CSV built only on click, detail picker follows filters (UI → API → SQLite) |
 | `tests/test_ui_inbox.py` | 2 | Inbox filters and plain-text detail |
-| `tests/test_ui_review_actions.py` | 10 | Queue types, confirm box, approve/correct/match/resolve, stale page, item resolved elsewhere, stable picker, API errors |
+| `tests/test_ui_review_actions.py` | 11 | Queue types, confirm box, approve/correct/match/resolve, stale page, item resolved elsewhere, stable picker, resolve right after match, API errors |
 | `tests/test_phase7_e2e.py` | 2 | Full run below; replay after manual review |
 | `tests/test_api_threads.py` | 2 | Request connection works across worker threads (manual QA bug 1) |
-| **Total** | **147** | |
+| **Total** | **148** | |
 
 The service tests were mutation-checked during #40: five deliberate faults
 were put into `app/agent/manual_review.py` one at a time and each made at
@@ -114,6 +115,43 @@ picker now follows the table search and filters; a repeated query parameter
 (`?state=A&state=B`) on `/responses` and `/emails` is refused with
 `422 INVALID_FILTER` instead of silently using the last value.
 
+## 3c. Browser check (2026-12-05)
+
+Run in the real browser against the live API and Streamlit on a fresh
+temporary database: the ten demo emails (fixture output) plus three fictional
+review emails. Desktop 1366×768 and mobile 375×812.
+
+| Check | 1366 px | 375 px |
+|---|---|---|
+| Dashboard (Təşkilatlar): counts, filters, table, CSV | OK | OK, no horizontal overflow |
+| Email inbox (Emal vəziyyəti): counts, filters, detail | OK | OK, no horizontal overflow |
+| Review queue: Type A (responses), B (matched emails), C (unmatched) | OK | OK, no horizontal overflow |
+| Approve — ORG-004 | New manual version; item left the queue | — |
+| Correct — ORG-002 | Invalid data refused with the backend's Azerbaijani message; a valid correction created a manual version; data-based reasons stay until the data is fixed | — |
+| Manual match — email #11 → ORG-003, #13 → ORG-001 | Linked; item moved from Type C to Type B | — |
+| Resolve `NO_CHANGE` — #13, #11 | Item left the queue | OK (#11) |
+| Confirm box | Submit without it is refused with a warning | Same |
+| Untrusted text (HTML, Markdown link, script) | Shown as plain text | Same |
+
+No server errors, no exceptions on any page. The `APPLIED` path (correct the
+organization, then apply) is covered by `tests/test_phase7_e2e.py` and
+`tests/test_ui_review_actions.py`; it was checked by hand on 2026-12-04.
+
+**Bug found and fixed (4).** After a manual match, sending a decision for the
+same email on the same page crashed the review page (`IndexError`) and the
+decision was not saved. Cause: Streamlit's browser sends back the picker's
+*label*, not its value, and the email's label contained its match status
+("təşkilat tapılmadı" → "ORG-003"), so the label changed under the browser.
+Fix: picker labels never change while an item is in the queue (the
+organization is now shown in the email header instead), and an unknown picker
+value no longer crashes the page. Regression test:
+`test_resolve_right_after_match_in_the_same_page`, which sends the old label
+as the browser does. Verified again in the browser after the fix.
+
+Tooling note: in the 375 px emulation the test browser's taps did not tick
+Streamlit's built-in checkbox, so the confirm box was set with the form tool
+for that one step; the warning for an unticked box showed as expected.
+
 ## 3b. Performance
 
 Measured on a fictional 500-organization database (997 emails) with the live
@@ -150,8 +188,8 @@ change and compared after it — byte-for-byte identical. `/review-queue` and
 
 | Check | Result |
 |---|---|
-| Full pytest suite | **998 passed, 9 skipped** after the performance commit (2026-12-04, Windows, Python 3.13); 992 after the manual-QA fixes, 986 before them. The 9 skips are the live OpenAI tests |
-| `pip check` | `uv pip check`: all 69 installed packages compatible |
+| Full pytest suite | **999 passed, 9 skipped** with `RUN_LIVE_OPENAI_TESTS=0` after the browser-check fix (2026-12-05, Windows, Python 3.13); 998 after the performance commit, 992 after the manual-QA fixes, 986 before them. The 9 skips are the live OpenAI tests |
+| `pip check` | Local venv has no pip (uv-managed): `uv pip check` — all 69 installed packages compatible. CI runs `pip check` on the PR. |
 | `git diff --check` | Clean |
 | Live OpenAI tests | Skipped (`RUN_LIVE_OPENAI_TESTS` not enabled, no credentials) |
 | Live Google | Not run in Phase 7 (no Sheets code changed) |
@@ -159,4 +197,4 @@ change and compared after it — byte-for-byte identical. `/review-queue` and
 
 Commits on the branch (oldest first): `c4e354e` #36, `fc20db2` #40 service,
 `3991ada` + `6d637d1` #40 API, `737d363` #37, `d4e6a00` #38, `e6a211e`
-#39/#41, `665ab6d` #42, `3b39b07` dependency pin, `b6a8fb6` manual-QA fixes, then the performance commit.
+#39/#41, `665ab6d` #42, `3b39b07` dependency pin, `b6a8fb6` manual-QA fixes, `4aa6309` performance, then the browser-check fix and status docs.
