@@ -66,6 +66,50 @@ $env:RUN_LIVE_OPENAI_TESTS = "1"
 python -m tests.phase8_evaluation --live
 ```
 
+### OpenAI-compatible providers (Gemini, Groq)
+
+The analyzer uses the same OpenAI SDK for any OpenAI-compatible provider. Two
+optional, non-secret settings select it; leaving both empty keeps OpenAI and
+the Responses API unchanged:
+
+| Setting | OpenAI (default) | Gemini | Groq |
+|---|---|---|---|
+| `OPENAI_BASE_URL` | empty | `https://generativelanguage.googleapis.com/v1beta/openai/` | `https://api.groq.com/openai/v1` |
+| `OPENAI_API_STYLE` | empty / `responses` | `chat_completions` (Gemini's compatible endpoint has no Responses API) | `responses` or `chat_completions` |
+| `OPENAI_API_KEY` | OpenAI key | Gemini API key | Groq API key |
+| `OPENAI_MODEL` | Project Lead-approved model | e.g. a Gemini Flash model | a model with strict Structured Outputs |
+
+Both styles send the same system prompt, user message, JSON schema
+(`strict: true`) and output-token limit, and the result is validated by the
+same structural checks; an answer that does not match the schema is
+`INVALID_OUTPUT`, never accepted. A provider that rejects the schema returns
+`BAD_REQUEST` in the report. The report records `provider` (host name only)
+and `api_style`. If a provider does not report cached input tokens, they are
+`null` and no cost estimate is produced — the split is never assumed.
+
+Example local `.env` for Gemini (values stay on the developer's machine):
+```dotenv
+OPENAI_API_KEY=<Gemini API key from Google AI Studio>
+OPENAI_MODEL=<approved Gemini model>
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+OPENAI_API_STYLE=chat_completions
+```
+
+**Free option used for the live run:** the Gemini API free tier (key from
+Google AI Studio, no payment method) with `gemini-3.5-flash`; fallback
+`gemini-2.5-flash`. Both are listed as "Free of charge" on the free tier;
+Pro models are not. On the free tier Google may use prompts and responses to
+improve its products, which is acceptable here only because the ten demo
+emails are synthetic — never run real correspondence on the free tier.
+Free-tier per-minute limits are shown in AI Studio, so pause between emails:
+
+```bash
+RUN_LIVE_OPENAI_TESTS=1 python -m tests.phase8_evaluation --live --delay 15 > phase8_live_report.json
+```
+
+`--delay` (0–120 s) waits between emails outside every timing measurement
+and is recorded in the report as `delay_seconds_between_emails`.
+
 For machine-readable evidence, redirect stdout to a protected local file.
 Exit 0 means all proposed checks matched; 1 means one or more mismatches;
 2 means CLI opt-in/configuration is missing. Unexpected errors abort the
