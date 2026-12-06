@@ -87,8 +87,9 @@ def show_api_error(message: str) -> None:
 
 
 def synthetic_data_note() -> None:
-    st.info("Bütün demo məlumatlar **sintetikdir**. Bu interfeys məktubları emal etmir — "
-            "yalnız bazada saxlanmış real emal nəticələrini göstərir.", icon=":material/info:")
+    st.info("Bütün demo məlumatlar **sintetikdir**. Məktublar «Emal vəziyyəti» səhifəsindəki "
+            "düymə və ya `python -m app.process_demo` ilə emal olunur; nəticələr bazadan göstərilir.",
+            icon=":material/info:")
 
 
 def read_only_note(message: str) -> None:
