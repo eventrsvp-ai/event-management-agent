@@ -23,8 +23,11 @@ cədvəlidir; Phase 6 real Google bağlantısı və yeddi təşkilatın ilkin si
 | Streamlit: Ana səhifə, Təşkilatlar, Demo e-poçtlar, Emal vəziyyəti, Yoxlama növbəsi, Sistem haqqında | ✅ API vasitəsilə |
 | Demo e-poçtların emalı (uyğunlaşdırma, dublikatlar, düzəlişlər, tarixçə) | ✅ Phase 5 CLI və SQLite axını tətbiq edilib; P5.18 texniki yoxlamaları tamamlanıb |
 | Google Drive / Sheets | ✅ Real Google bağlantısı və 7 təşkilatın sinxronizasiyası yoxlanılıb; Phase 6 PR #60 `main`-ə merge edilib |
-| Panel (filtrlər, CSV), məktub qutusu, əl ilə təsdiq, düzəliş, uyğunlaşdırma | 🟡 Phase 7 `feature/phase-7-dashboard-manual-review` branch-ında hazırdır və test olunub; Project Lead qəbulunu gözləyir |
-| Gmail | ❌ Phase 9 |
+| Panel (filtrlər, CSV), məktub qutusu, əl ilə təsdiq, düzəliş, uyğunlaşdırma | ✅ Phase 7 (PR #63) `main`-də; imtina səbəbi sütunu və axtarışı əlavə edilib |
+| 200 dəvətlik CSV siyahısı və interfeysdən yükləmə (MVP tələbi 1) | ✅ `data/demo/invitations_200.csv`, «Təşkilatlar» səhifəsi, `python -m app.bootstrap --csv …` |
+| Demo qutusunun interfeysdən oxunması və emalı (MVP tələbi 2) | ✅ «Emal vəziyyəti» → «Demo qutusunu oxu və emal et» |
+| Bir prosesdə yerləşdirmə (Streamlit Community Cloud) | ✅ `EMBEDDED_API=1`; ətraflı: [docs/MVP_COMPLETION.md](docs/MVP_COMPLETION.md) |
+| Gmail | 🟡 Phase 9 PR #66 (Project Lead təsdiqini gözləyir) |
 | İstifadəçi girişi (Login / Sign Up) | ❌ tələb olunmur; sistem yalnız lokaldır |
 
 10 demo məktub sintetikdir. API və interfeys mənbə məktublarını göstərir;
