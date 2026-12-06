@@ -14,7 +14,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api.routes import analyzer, demo, health, organizations, processing, review_actions
+from app.api.routes import (actions, analyzer, demo, health, organizations, processing,
+                            review_actions)
 from app.api.schemas.common import error_body
 
 API_PREFIX = "/api/v1"
@@ -23,7 +24,8 @@ DESCRIPTION = """
 **Tədbir İdarəetmə Agenti** üçün lokal HTTP API.
 
 - Təşkilatlar SQLite bazasından oxunur (əvvəlcə `python -m app.bootstrap`).
-- Demo məktublar sintetikdir; emal CLI vasitəsilə başladılır.
+- Demo məktublar sintetikdir; emal CLI ilə və ya `/api/v1/actions/process-demo-inbox` ilə başladılır.
+- Dəvət siyahısı CSV-dən `/api/v1/actions/import-organizations` ilə yüklənə bilər.
 - Emal nəticələri, məktublar və baxış növbəsi oxuma API-si ilə göstərilir (axtarış və filtrlərlə).
 - Əl ilə baxış qərarları (`/api/v1/review/...`) yalnız lokal interfeysdən qəbul edilir:
   `X-Event-Agent-Request: 1` başlığı, JSON məzmun, başqa saytdan gələn `Origin` rədd edilir.
@@ -49,13 +51,14 @@ def create_app() -> FastAPI:
             {"name": "Analiz", "description": "AI Email Analyzer (yalnız təklif)."},
             {"name": "Emal nəticələri", "description": "Saxlanmış emal nəticələri (yalnız oxuma)."},
             {"name": "Əl ilə baxış", "description": "Təsdiq, düzəliş, təşkilata bağlama, qərar (Phase 7)."},
+            {"name": "Əməliyyatlar", "description": "Dəvət siyahısının yüklənməsi və demo qutusunun emalı."},
         ],
     )
     application.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=["127.0.0.1", "localhost"],
     )
-    for module in (health, organizations, demo, analyzer, processing, review_actions):
+    for module in (health, organizations, demo, analyzer, processing, review_actions, actions):
         application.include_router(module.router, prefix=API_PREFIX)
 
     def is_review(request: Request) -> bool:
