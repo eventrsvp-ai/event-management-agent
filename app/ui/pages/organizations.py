@@ -2,7 +2,8 @@
 
 Statuslar və nümayəndələr yalnız `/api/v1/responses` cavabından götürülür; cavabı olmayan
 təşkilat "Cavab gözlənilir" kimi göstərilir (status deyil, göstərmə etiketi). Phase 7 (#37):
-status sayları, axtarış və filtrlər, iştirakçılar cədvəlinin CSV ixracı. Məktubdan gələn mətn (adlar, vəzifələr, imtina
+status sayları, axtarış və filtrlər, iştirakçılar cədvəlinin CSV ixracı. MVP tələbi 1: dəvət
+siyahısının CSV-dən yüklənməsi (API `/actions/import-organizations`). Məktubdan gələn mətn (adlar, vəzifələr, imtina
 səbəbi, sitatlar) yalnız cədvəldə və ya `st.text` ilə göstərilir — Markdown kimi render olunmur.
 """
 
@@ -22,6 +23,7 @@ COLUMN_CONFIG = {
                                                help="Cari cavabda adı çəkilən nümayəndələrin sayı"),
     "Əl ilə yoxlama": st.column_config.CheckboxColumn("Əl ilə yoxlama", width="small"),
     "Nümayəndələr": st.column_config.TextColumn("Nümayəndələr", width="large"),
+    "İmtina səbəbi": st.column_config.TextColumn("İmtina səbəbi", width="medium"),
     "Səbəblər": st.column_config.TextColumn("Səbəblər", width="medium"),
     "Dəvət ünvanı": st.column_config.TextColumn("Dəvət ünvanı", width="medium"),
     "Son məktub": st.column_config.TextColumn("Son məktub", width="medium"),
@@ -31,6 +33,9 @@ PARTICIPATING = {"CONFIRMED", "PARTIAL"}
 STATUS_FILTER_OPTIONS = [label for label, _ in labels.RESPONSE_STATUSES.values()] + \
     [labels.NO_RESPONSE[0]]
 EXPORT_FILE_NAME = "tedbir-istirakcilar.csv"
+IMPORT_MESSAGE_KEY = "invitation_import_message"
+UPLOAD_HEADERS = ("organization_id", "organization_name", "invited_contact_email",
+                  "email_domain", "invitation_thread_id")
 
 
 def _representatives_text(response: dict | None) -> str:
@@ -69,6 +74,7 @@ def _table_rows(organizations: list[dict], responses: dict[str, dict],
             "Nümayəndə": len(response["representatives"]) if response else None,
             "Nümayəndələr": _representatives_text(response),
             "Əl ilə yoxlama": bool(response and response["needs_manual_review"]),
+            "İmtina səbəbi": (response["rejection_reason"] or "—") if response else "—",
             "Səbəblər": labels.review_reasons(response["review_reasons"]) if response else "—",
             "Dəvət ünvanı": org["invited_contact_email"],
             "Son məktub": labels.timestamp(last_emails.get(org["organization_id"])),
@@ -82,7 +88,8 @@ def _filter_rows(rows: list[dict], text: str, statuses: list[str], review_only: 
     result = []
     for row in rows:
         haystack = " ".join(str(row[key]) for key in
-                            ("ID", "Təşkilat", "Nümayəndələr", "Dəvət ünvanı", "Səbəblər")).casefold()
+                            ("ID", "Təşkilat", "Nümayəndələr", "Dəvət ünvanı", "İmtina səbəbi",
+                             "Səbəblər")).casefold()
         if needle and needle not in " ".join(haystack.split()):
             continue
         if statuses and row["Status"] not in statuses:
@@ -171,15 +178,49 @@ def _show_response_detail(organization_id: str) -> None:
 page_header("Təşkilatlar", "Dəvət olunmuş təşkilatlar və onların cari cavab statusu. "
             "Mənbə: SQLite bazası (API vasitəsilə).")
 
+
+def _upload_invitations(expanded: bool) -> None:
+    """Requirement 1: the organizer loads the invitation list from a CSV file."""
+    expanded = expanded or IMPORT_MESSAGE_KEY in st.session_state
+    with st.expander("Dəvət siyahısını CSV-dən yüklə", icon=":material/upload_file:",
+                     expanded=expanded):
+        st.caption("Sütunlar: " + ", ".join(f"`{h}`" for h in UPLOAD_HEADERS) + ". "
+                   "Bütün sətirlər yoxlanılır: bir səhv sətir olsa heç nə yazılmır. Artıq olan "
+                   "təşkilatlar dəyişmir; yeni təşkilatlar «Cavab gözlənilir» kimi görünür. "
+                   "Nümunə: `data/demo/invitations_200.csv` (200 sintetik dəvət).")
+        message = st.session_state.pop(IMPORT_MESSAGE_KEY, None)
+        if message:
+            st.success(message, icon=":material/check_circle:")
+        uploaded = st.file_uploader("CSV faylı", type=["csv"], key="invitation_csv")
+        if st.button("Siyahını yüklə", icon=":material/upload:", disabled=uploaded is None):
+            try:
+                text = uploaded.getvalue().decode("utf-8-sig")
+            except UnicodeDecodeError:
+                st.error("Fayl UTF-8 formatında olmalıdır.")
+                return
+            with st.spinner("Siyahı yüklənir…"):
+                result = api_client.import_organizations_csv(text)
+            if result.ok:
+                # Reload the page so counts and the table include the new organizations.
+                st.session_state[IMPORT_MESSAGE_KEY] = (
+                    f"{result.data['inserted']} təşkilat əlavə edildi, "
+                    f"{result.data['unchanged']} dəyişməz qaldı (cəmi {result.data['total']}).")
+                st.rerun()
+            else:
+                show_api_error(result.error)
+
+
 with st.spinner("Təşkilatlar yüklənir…"):
     organizations = api_client.list_organizations()
     responses = api_client.list_responses() if organizations.ok else None
 
+_upload_invitations(expanded=organizations.ok and not organizations.data["items"])
+
 if not organizations.ok:
     show_api_error(organizations.error)
 elif not organizations.data["items"]:
-    empty_state("Bazada hələ təşkilat yoxdur. Demo təşkilatları yükləmək üçün: "
-                "`python -m app.bootstrap`")
+    empty_state("Bazada hələ təşkilat yoxdur. Yuxarıdan CSV faylı yükləyin və ya əmri işə "
+                "salın: `python -m app.bootstrap`")
 else:
     items = organizations.data["items"]
     if responses is not None and not responses.ok:
@@ -209,7 +250,8 @@ else:
 
     st.subheader("İştirakçılar cədvəli")
     filters = st.columns([3, 3, 2])
-    search = filters[0].text_input("Axtarış", placeholder="Təşkilat, nümayəndə, vəzifə, səbəb…")
+    search = filters[0].text_input("Axtarış",
+                                   placeholder="Təşkilat, nümayəndə, vəzifə, imtina səbəbi…")
     statuses = filters[1].multiselect("Status", STATUS_FILTER_OPTIONS, placeholder="Hamısı")
     review_only = filters[2].checkbox("Yalnız əl ilə yoxlama")
     shown = _filter_rows(rows, search, statuses, review_only)

@@ -2,6 +2,7 @@
 
 Usage (from the project root):
     .venv\\Scripts\\python.exe -m app.bootstrap
+    .venv\\Scripts\\python.exe -m app.bootstrap --csv data/demo/invitations_200.csv
 
 Initializes the existing SQLite schema (``db.init_db``) and imports the seven
 demo organizations (``db.import_organizations``). Safe to run repeatedly.
@@ -13,6 +14,7 @@ is ``python -m app.process_demo``.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,9 +44,17 @@ def run(db_path: str | Path | None = None, csv_path: str | Path | None = None) -
                            unchanged=counts["unchanged"], organizations_total=total)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.bootstrap",
+                                     description="Bazanı hazırla və dəvət siyahısını yüklə.")
+    parser.add_argument("--csv", dest="csv_path", default=None,
+                        help="Dəvət siyahısı CSV faylı (standart: data/demo/organizations.csv)")
+    args = parser.parse_args([] if argv is None else argv)
     try:
-        result = run()
+        result = run(csv_path=args.csv_path)
+    except OSError as exc:
+        print(f"Xəta: CSV faylı oxunmadı ({exc.filename}).", file=sys.stderr)
+        return 1
     except db.DatabaseError as exc:
         print(f"Xəta: verilənlər bazası hazırlanmadı. {exc}", file=sys.stderr)
         return 1
@@ -56,4 +66,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

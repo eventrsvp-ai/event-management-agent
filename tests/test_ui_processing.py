@@ -82,7 +82,8 @@ def ui_via_api(client, monkeypatch):
     monkeypatch.setattr(api_client, "get_bytes",
                         lambda path, client=None: original_bytes(path, client=test_client))
     monkeypatch.setattr(api_client, "post_json",
-                        lambda path, body, client=None: original_post(path, body, client=test_client))
+                        lambda path, body, client=None, **kw: original_post(path, body,
+                                                                             client=test_client))
     test_client = client
     return client
 

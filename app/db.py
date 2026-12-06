@@ -23,6 +23,7 @@ translates them for users in Phase 7.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import re
 import sqlite3
@@ -689,11 +690,23 @@ def import_organizations(conn: sqlite3.Connection,
     """
     path = Path(csv_path) if csv_path is not None else DEFAULT_ORGANIZATIONS_CSV
     with open(path, encoding="utf-8-sig", newline="") as handle:
-        reader = csv.DictReader(handle)
-        if tuple(reader.fieldnames or ()) != ORGANIZATION_CSV_HEADERS:
-            raise OrganizationImportError(
-                f"CSV headers must be exactly {list(ORGANIZATION_CSV_HEADERS)}, got {reader.fieldnames}")
-        raw_rows = list(reader)
+        return import_organizations_text(conn, handle.read())
+
+
+def import_organizations_text(conn: sqlite3.Connection, csv_text: str) -> dict[str, int]:
+    """Same rules as :func:`import_organizations`, for CSV text (e.g. an uploaded file).
+
+    A leading UTF-8 BOM is ignored. All-or-nothing: any invalid row rejects the file.
+    """
+    if not isinstance(csv_text, str):
+        raise OrganizationImportError("CSV must be text")
+    reader = csv.DictReader(io.StringIO(csv_text.removeprefix("\ufeff"), newline=""))
+    if tuple(reader.fieldnames or ()) != ORGANIZATION_CSV_HEADERS:
+        raise OrganizationImportError(
+            f"CSV headers must be exactly {list(ORGANIZATION_CSV_HEADERS)}, got {reader.fieldnames}")
+    raw_rows = list(reader)
+    if not raw_rows:
+        raise OrganizationImportError("CSV has no organization rows")
 
     records = []
     seen_ids: set[str] = set()

@@ -22,6 +22,12 @@ from app.ui.components.layout import (APP_NAME, PAGE_ABOUT, PAGE_DEMO_EMAILS,  #
 
 st.set_page_config(page_title=APP_NAME, page_icon=":material/mail:", layout="wide")
 
+from app import embedded_api  # noqa: E402
+
+# Single-process hosting (EMBEDDED_API=1): serve the API in this process; no-op otherwise.
+if embedded_api.enabled() and not embedded_api.ensure_started():
+    st.error("Daxili API işə düşmədi. Səhifəni yeniləyin və ya serverin jurnalına baxın.")
+
 navigation = st.navigation(
     [
         st.Page(PAGE_HOME, title="Ana səhifə", icon=":material/home:", default=True),

@@ -69,6 +69,8 @@ def test_openapi_document(client):
         "/api/v1/review/responses/{organization_id}/correct": {"post"},
         "/api/v1/review/emails/{email_id}/match": {"post"},
         "/api/v1/review/emails/{email_id}/resolve": {"post"},
+        "/api/v1/actions/import-organizations": {"post"},
+        "/api/v1/actions/process-demo-inbox": {"post"},
     }
     assert {path: set(ops) for path, ops in spec["paths"].items()} == expected
     for path, operations in spec["paths"].items():
@@ -81,6 +83,7 @@ def test_openapi_document(client):
     assert "examples" in spec["components"]["schemas"]["AnalyzeRequest"]
     assert {t["name"] for t in spec["tags"]} == {
         "Sistem", "Təşkilatlar", "Demo e-poçtlar", "Analiz", "Emal nəticələri", "Əl ilə baxış",
+        "Əməliyyatlar",
     }
 
 

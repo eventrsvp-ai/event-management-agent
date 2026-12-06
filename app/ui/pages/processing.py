@@ -3,7 +3,8 @@
 Phase 7 (#38): axtarış və filtrlər API-nin `/emails` parametrləri ilə işləyir (vəziyyət,
 təşkilata bağlılıq, yoxlama səbəbi). Məktubun mətni yalnız `st.text` ilə göstərilir.
 
-Səhifə yalnız oxuyur: emal komanda sətrindən başladılır, interfeys heç nə emal etmir.
+MVP tələbi 2: «Demo qutusunu oxu və emal et» düyməsi API-nin `/actions/process-demo-inbox`
+əməliyyatını çağırır (yeni məktublar qəbul edilir, əvvəl alınmayanlar bir dəfə yenidən yoxlanılır).
 Jurnalda yalnız addım, nəticə və vaxt göstərilir (API AI çıxışını və xəta mətnini vermir).
 """
 
@@ -56,7 +57,33 @@ def _show_email_detail(email_id: int) -> None:
 
 
 page_header("Emal vəziyyəti", "Bazada saxlanmış məktublar və onların emal vəziyyəti. "
-            "Səhifə yalnız nəticələri göstərir — məktubları emal etmir. Vaxtlar Bakı vaxtı ilə.")
+            "Vaxtlar Bakı vaxtı ilə.")
+
+INBOX_MESSAGE_KEY = "demo_inbox_message"
+
+with st.container(border=True):
+    st.markdown(":material/inbox: **Demo qutusu**")
+    st.caption("Sintetik demo qutusundakı yeni cavabları oxuyur və AI ilə emal edir. Artıq qəbul "
+               "edilmiş məktublar təkrar yazılmır; əvvəl alınmayanlar (məs. AI limiti) yenidən "
+               "yoxlanılır. Bir neçə dəqiqə çəkə bilər.")
+    message = st.session_state.pop(INBOX_MESSAGE_KEY, None)
+    if message:
+        (st.success if message[0] else st.warning)(message[1])
+    if st.button("Demo qutusunu oxu və emal et", icon=":material/sync:", type="primary"):
+        with st.spinner("Məktublar oxunur və emal edilir…"):
+            run = api_client.process_demo_inbox()
+        if not run.ok:
+            show_api_error(run.error)
+        else:
+            data = run.data
+            parts = [f"{labels.processing_state(code)[0]}: {count}"
+                     for code, count in sorted(data["states"].items())]
+            text = (f"Yeni məktub: {data['new_emails']}, yenidən yoxlanılan: {data['retried']}. "
+                    + ("; ".join(parts) if parts else "Emal ediləcək yeni məktub yoxdur."))
+            if not data["ai_configured"]:
+                text += " AI konfiqurasiya edilməyib — yeni məktublar «Alınmadı» kimi qaldı."
+            st.session_state[INBOX_MESSAGE_KEY] = (data["states"].get("FAILED", 0) == 0, text)
+            st.rerun()
 
 with st.spinner("Məktublar yüklənir…"):
     result = api_client.list_emails()

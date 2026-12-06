@@ -81,8 +81,8 @@ def test_organizations_page_shows_seven_rows(ui_via_api):
     frame = at.dataframe[0].value
     assert len(frame) == 7
     assert list(frame.columns) == ["ID", "Təşkilat", "Status", "Nümayəndə", "Nümayəndələr",
-                                   "Əl ilə yoxlama", "Səbəblər", "Dəvət ünvanı", "Son məktub",
-                                   "Yenilənib"]
+                                   "Əl ilə yoxlama", "İmtina səbəbi", "Səbəblər", "Dəvət ünvanı",
+                                   "Son məktub", "Yenilənib"]
     # nothing has been processed: every organization is still waiting for a reply
     assert set(frame["Status"]) == {"Cavab gözlənilir"}
     assert not frame["Əl ilə yoxlama"].any()
