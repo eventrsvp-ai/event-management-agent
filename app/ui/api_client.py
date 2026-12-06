@@ -156,11 +156,12 @@ def export_responses_csv_bytes() -> bytes:
 WRITE_HEADERS = {"X-Event-Agent-Request": "1"}  # required by the API's write protection
 
 
-def post_json(path: str, body: dict[str, Any], *, client: httpx.Client | None = None) -> ApiResult:
-    """POST a review decision. Server-to-server: no Origin header, the custom header is set."""
+def post_json(path: str, body: dict[str, Any], *, client: httpx.Client | None = None,
+              timeout: float = TIMEOUT_SECONDS) -> ApiResult:
+    """POST a write request. Server-to-server: no Origin header, the custom header is set."""
     url = base_url()
     owns_client = client is None
-    http = client or httpx.Client(base_url=url, timeout=TIMEOUT_SECONDS)
+    http = client or httpx.Client(base_url=url, timeout=timeout)
     try:
         response = http.post(path, json=body, headers=WRITE_HEADERS)
     except httpx.TimeoutException:
@@ -210,3 +211,20 @@ def resolve_email(email_id: int, outcome: str, manual_version_id: int | None = N
     if manual_version_id is not None:
         body["manual_version_id"] = manual_version_id
     return post_json(f"/api/v1/review/emails/{int(email_id)}/resolve", body)
+
+
+# ---------------------------------------------------------------- MVP actions (requirements 1–2)
+
+PROCESS_TIMEOUT_SECONDS = 600.0  # AI analysis of a whole inbox can take minutes
+
+
+def import_organizations_csv(csv_text: str) -> ApiResult:
+    """Upload the invitation list (CSV text); all-or-nothing on the server."""
+    return post_json("/api/v1/actions/import-organizations", {"csv_text": csv_text},
+                     timeout=60.0)
+
+
+def process_demo_inbox(retry_failed: bool = True) -> ApiResult:
+    """Read the demo inbox and process new (and previously failed) emails."""
+    return post_json("/api/v1/actions/process-demo-inbox", {"retry_failed": retry_failed},
+                     timeout=PROCESS_TIMEOUT_SECONDS)
