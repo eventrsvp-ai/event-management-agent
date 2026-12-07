@@ -1,3 +1,15 @@
+> **Gemini Edition:** Windows: run `Setup-Gemini.cmd`, enter your own Gemini API key, then run `Start-EventRSVP.cmd`. See [Gemini setup](docs/GEMINI_EDITION.md).
+
+> **Local Verified Edition:** For the updated web workspace, run `Setup-Connections.cmd` (optional integrations), then `Start-EventRSVP.cmd`. See [Verified Edition](docs/VERIFIED_EDITION.md) for setup, real verification results and remaining limitations. Earlier phase reports describe previous versions.
+
+> **Final Edition — local candidate (2026-12-07):** Run `Start-EventRSVP.cmd` and open http://127.0.0.1:8501/. New web interface, light/dark, onboarding, isolated offline walkthrough, proposed SQLite v3 migration, optional Gmail read-only adapter and live synthetic AI evaluation. See [Final Edition guide](docs/FINAL_EDITION.md) for exact configuration, tested scope, migration and blockers. The historical README below describes the original team branch; it is not a claim of new live verification. No GitHub changes were pushed.
+
+> **Studio Edition:** Lokal landing page və yenilənmiş iş sahəsi üçün `Start-EventRSVP.cmd` faylını başladın. Dəyişikliklər, yoxlanılmış MVP tələbləri və məhdudiyyətlər: [docs/STUDIO_EDITION.md](docs/STUDIO_EDITION.md).
+
+# EventRSVP AI — Soft Edition
+
+Soft Edition: ölçülü pastel rənglər, vahid yumşaq SVG ikonlar, açıq sidebar və responsiv görünüş. Mövcud backend funksiyaları qorunub. Yeni məhsul təqdimat səhifəsi: `http://127.0.0.1:8501/`. İş sahəsi: `/workspace/`. Windows-da `Start-EventRSVP.cmd` ilə başladın. Bu buraxılış lokal MVP-dir; giriş sistemi və canlı Gmail inteqrasiyası əlavə edilməyib.
+
 # Tədbir İdarəetmə Agenti (Event Management Agent)
 
 Bir tədbirə dəvət olunmuş təşkilatların e-poçt cavablarını AI ilə analiz edən
@@ -318,3 +330,7 @@ Layihənin əsas qovluğunda əvvəlcə demo təşkilatlarını bazaya yükləyi
 ```
 
 Komanda `data/demo/emails.json` faylını provider-in `received_at` vaxtına görə sıralayır. Azərbaycan dilində emal statuslarını, dublikatları və əl ilə yoxlanılacaq nəticələrin sayını göstərir. Təkrar icra yeni məktub və ya cavab versiyası yaratmır; uğursuz məktubların yenidən emalı ayrıca P5.12 mexanizminə aiddir. OpenAI açarı və modeli konfiqurasiya edilməyibsə analiz tələb edən yeni məktublar `FAILED` statusu alır; saxta AI nəticəsi yaradılmır. Komanda real emal zamanı `expected_results.json` faylını oxumur. Çıxış kodları: `0` — icra tamamlandı, `1` — `FAILED` məktub var, `2` — ilkin hazırlıq və ya giriş xətası.
+
+## Optional native web workspace
+
+The Professional local workspace is available with `Start-EventRSVP.cmd` (Windows) or `python -m app.web.launch` after installing `requirements-web.txt`. Open `http://127.0.0.1:8501/workspace/`. See [workspace setup, scope and verification](docs/WEB_WORKSPACE_REPORT.md). Existing Streamlit and API launch instructions remain valid; do not run both UIs on port 8501 simultaneously.

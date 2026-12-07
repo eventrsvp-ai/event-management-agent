@@ -16,3 +16,5 @@ google-api-python-client==2.202.0
 
 # Development / testing
 pytest==9.2.0
+
+google-auth-oauthlib>=1.2,<2

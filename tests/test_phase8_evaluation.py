@@ -56,6 +56,8 @@ def test_complete_fixture_replay_is_not_live():
     assert report["analysis"]["exact_matches"] == 9
     assert report["workflow"]["exact_matches"] == 10
     assert report["all_checks_passed"]
+    assert report["isolated_e2e"]["passed"]
+    assert report["isolated_e2e"]["csv_rows"] == 200
     assert report["cases"][-1]["analysis"] is None
     assert report["cases"][-1]["analysis_attempts"] == 0
     assert report["provider"] == "api.openai.com" and report["api_style"] == "responses"

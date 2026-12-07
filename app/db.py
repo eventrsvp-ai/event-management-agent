@@ -38,7 +38,7 @@ from app.config import load_settings
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_ORGANIZATIONS_CSV = PROJECT_ROOT / "data" / "demo" / "organizations.csv"
 
-SCHEMA_VERSION = 2  # 1 -> 2: manual_resolutions (Phase 7, P7-8)
+SCHEMA_VERSION = 3  # additive persisted invitation baseline
 BUSY_TIMEOUT_MS = 5000
 MAX_ERROR_LENGTH = 2000
 REDACTED = "[REDACTED]"
@@ -557,14 +557,14 @@ def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
         raise
 
 
-SUPPORTED_SCHEMA_VERSIONS = (0, 1, SCHEMA_VERSION)
+SUPPORTED_SCHEMA_VERSIONS = (0, 1, 2, SCHEMA_VERSION)
 
 
 def init_db(conn: sqlite3.Connection) -> None:
     """Create the schema if needed. Safe to run repeatedly; never drops anything.
 
     Version 0 (new file) and version 1 (Phase 3-6 database) are upgraded to
-    version 2 by additive ``CREATE ... IF NOT EXISTS`` statements only.
+    version 3 by additive table creation and a defaulted initial_status column.
     """
     if sqlite3.sqlite_version_info < (3, 37, 0):
         raise DatabaseError(f"SQLite >= 3.37 required (found {sqlite3.sqlite_version})")
@@ -575,6 +575,8 @@ def init_db(conn: sqlite3.Connection) -> None:
                 f"database schema version {version} is not supported (expected {SCHEMA_VERSION})")
         for statement in SCHEMA_STATEMENTS + SCHEMA_V2_STATEMENTS:
             conn.execute(statement)
+        if "initial_status" not in {row[1] for row in conn.execute("PRAGMA table_info(organizations)")}:
+            conn.execute("ALTER TABLE organizations ADD COLUMN initial_status TEXT NOT NULL DEFAULT 'WAITING' CHECK (initial_status = 'WAITING')")
         if version != SCHEMA_VERSION:
             conn.execute(f"PRAGMA user_version = {int(SCHEMA_VERSION)}")
 

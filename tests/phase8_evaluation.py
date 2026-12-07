@@ -4,11 +4,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import argparse
+import csv
+import io
 import json
 import os
 from urllib.parse import urlsplit
 
 from app import db
+from app.export import participants_csv
 from app.agent import load_demo_emails, process_email
 from app.analyzer import ERROR_CODES
 from tests.phase8_metrics import LiveAnalyzer, Pricing, performance_summary, classification_matrix
@@ -164,7 +167,9 @@ def evaluate(settings, *, analyzer=None, pricing=None, delay_seconds=0, pause=sl
         conn = db.connect(Path(directory) / "evaluation.db")
         try:
             db.init_db(conn)
-            db.import_organizations(conn)
+            counts = db.import_organizations(conn, ROOT / "data/demo/invitations_200.csv")
+            initial_waiting = conn.execute("SELECT COUNT(*) FROM organizations WHERE initial_status = 'WAITING'").fetchone()[0]
+            repeated = db.import_organizations(conn, ROOT / "data/demo/invitations_200.csv")
             for email in emails:
                 pid = email.provider_message_id
                 expected = cases[pid]
@@ -203,6 +208,7 @@ def evaluate(settings, *, analyzer=None, pricing=None, delay_seconds=0, pause=sl
                     "analysis_mismatches": [k for k, ok in (raw or {}).items() if not ok],
                     "workflow_mismatches": [k for k, ok in workflow.items() if not ok],
                     "actual_state": result.final_state,
+                    "actual_model": actual.model if actual else None,
                     "analysis_attempts": len(outputs),
                     "expected_status": expected["expected_status"],
                     "actual_status": actual_status if ai_expected is not None else None,
@@ -210,9 +216,17 @@ def evaluate(settings, *, analyzer=None, pricing=None, delay_seconds=0, pause=sl
                     "workflow_seconds": round(perf_counter() - started, 6),
                     "provider": analyze.last if analyzer is None and outputs else None,
                 })
+            exported = list(csv.reader(io.StringIO(participants_csv(conn).lstrip("\ufeff"))))
+            e2e = {"imported": counts["inserted"], "initial_waiting": initial_waiting,
+                   "duplicate_import_unchanged": repeated["unchanged"], "csv_rows": len(exported)-1,
+                   "unique_csv_ids": len({row[0] for row in exported[1:]}),
+                   "stored_emails": conn.execute("SELECT COUNT(*) FROM emails").fetchone()[0],
+                   "foreign_key_violations": len(conn.execute("PRAGMA foreign_key_check").fetchall())}
+            e2e["passed"] = all(e2e[k] == v for k,v in {"imported":200,"initial_waiting":200,"duplicate_import_unchanged":200,"csv_rows":200,"unique_csv_ids":200,"stored_emails":10,"foreign_key_violations":0}.items())
         finally:
             conn.close()
     return {
+        "isolated_e2e": e2e,
         "mode": "test-double" if analyzer is not None else "live",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "model": settings.openai_model,
@@ -231,7 +245,7 @@ def evaluate(settings, *, analyzer=None, pricing=None, delay_seconds=0, pause=sl
         "status_confusion_matrix": classification_matrix(rows),
         "problem_cases": [row["id"] for row in rows if row["analysis_mismatches"] or row["workflow_mismatches"]],
         "cases": rows,
-        "all_checks_passed": all(all(row["workflow"].values()) and
+        "all_checks_passed": e2e["passed"] and all(all(row["workflow"].values()) and
                                  (row["analysis"] is None or all(row["analysis"].values()))
                                  for row in rows),
     }

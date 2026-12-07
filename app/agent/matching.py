@@ -6,7 +6,8 @@ This module holds both matching steps of the approved design:
   one invited organization *before* AI analysis, using only AI-independent
   facts: the normalized sender address, the sender's domain and the email's
   thread ID (ARCHITECTURE §2a step 1, §3 rules 1-3). Email body, subject,
-  display names and AI output are never used. The result is a proposal for
+  display names and AI output are never used for candidate selection. Final validation
+  additionally rejects conflicting explicit organization IDs in the subject. The result is a proposal for
   context building only: candidate selection is read-only, never calls
   ``db.assign_email_match``, never stores a match and never creates
   organizations.
@@ -16,6 +17,7 @@ This module holds both matching steps of the approved design:
 from __future__ import annotations
 
 import sqlite3
+import re
 from dataclasses import dataclass
 from typing import Any
 from unicodedata import normalize
@@ -91,7 +93,7 @@ def select_candidate(conn: sqlite3.Connection,
         if org["invited_contact_email"] == sender:
             return OrganizationCandidate(org["organization_id"], EXACT_INVITED_CONTACT)
 
-    if email.thread_id is None:
+    if email.thread_id is None or email.thread_id.startswith('local-missing-thread:'):
         return None
     thread_orgs = [o for o in organizations if o["invitation_thread_id"] == email.thread_id]
     sender_domain = sender.rsplit("@", 1)[1]
@@ -146,19 +148,30 @@ def validate_final_match(conn: sqlite3.Connection, email_id: int,
                       organization_name, organization_row["organization_name"])):
                 reason = "ORGANIZATION_NOT_MATCHED"
 
+        if reason is None and email.get("subject"):
+            # A subject can be spoofed; only use explicit invitation IDs as a conflict signal.
+            subject = email["subject"]
+            mentions = [o["organization_id"] for o in db.list_organizations(conn)
+                        if re.search(r"(?<![\w-])" + re.escape(o["organization_id"]) + r"(?![\w-])", subject, re.IGNORECASE)]
+            if mentions and (len(mentions) != 1 or mentions[0] != candidate.organization_id):
+                reason = "INVITATION_NOT_ESTABLISHED"
+
         if reason is None:
             if candidate is None or organization_row is None:
                 raise RuntimeError("validated candidate is unexpectedly missing")
             thread_owner = next(
                 (org for org in db.list_organizations(conn)
                  if email["thread_id"] is not None
+                 and not email["thread_id"].startswith('local-missing-thread:')
                  and org["invitation_thread_id"] == email["thread_id"]),
                 None,
             )
             if (thread_owner is not None
                     and thread_owner["organization_id"] != candidate.organization_id):
                 reason = "INVITATION_NOT_ESTABLISHED"
-            elif email["thread_id"] == organization_row["invitation_thread_id"]:
+            elif (email["thread_id"] is not None
+                  and not email["thread_id"].startswith('local-missing-thread:')
+                  and email["thread_id"] == organization_row["invitation_thread_id"]):
                 pass
             elif (email["sender_email_normalized"] == organization_row["invited_contact_email"]
                   and response_type != "UNRELATED"):

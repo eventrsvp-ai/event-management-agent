@@ -147,55 +147,70 @@ def _safe_api_error(exc: Exception) -> SheetsApiError:
     return SheetsApiError(message)
 
 
-def build_google_clients(settings: Settings, *, read_only: bool = False):
-    """Build narrowly scoped Drive metadata and Sheets clients from a local key."""
-    if not settings.google_service_account_file:
-        raise SheetsConfigurationError("GOOGLE_SERVICE_ACCOUNT_FILE is not configured.")
-    credential_path = Path(settings.google_service_account_file).expanduser()
-    if not credential_path.is_file():
-        raise SheetsConfigurationError("Configured Google service-account file is unavailable.")
-    try:
-        from google.oauth2.service_account import Credentials
-        from googleapiclient.discovery import build
+def credential_file(settings: Settings) -> str:
+    # Explicit service account takes precedence; otherwise use the separate Sheets OAuth grant.
+    return settings.google_service_account_file or settings.google_sheets_oauth_file
 
-        credentials = Credentials.from_service_account_file(
-            str(credential_path),
-            scopes=[DRIVE_SCOPE, SHEETS_READONLY_SCOPE if read_only else SHEETS_SCOPE],
-        )
-        drive = build("drive", "v3", credentials=credentials, cache_discovery=False)
-        sheets = build("sheets", "v4", credentials=credentials, cache_discovery=False)
+
+def build_google_clients(settings: Settings, *, read_only: bool = False):
+    """Build Google clients with a service account or separate desktop OAuth grant.
+
+    OAuth Sheets grant permits writes, but checks/preview issue read calls only.
+    Gmail authorization is never reused here.
+    """
+    credential_path = validate_configuration(settings)
+    try:
+        from googleapiclient.discovery import build
+        if settings.google_service_account_file:
+            from google.oauth2.service_account import Credentials
+            credentials = Credentials.from_service_account_file(
+                str(credential_path), scopes=[DRIVE_SCOPE, SHEETS_READONLY_SCOPE if read_only else SHEETS_SCOPE])
+        else:
+            from google.oauth2.credentials import Credentials
+            from google.auth.transport.requests import Request
+            grant = json.loads(credential_path.read_text(encoding='utf-8-sig'))
+            scopes = grant.get('scopes', [])
+            if isinstance(scopes, str): scopes = scopes.split()
+            if set(scopes) != {DRIVE_SCOPE, SHEETS_SCOPE} or not grant.get('refresh_token'):
+                raise SheetsConfigurationError('Sheets OAuth token is invalid or has different scopes. Run Google-Sheets-Authorize.cmd.')
+            credentials = Credentials.from_authorized_user_info(grant, [DRIVE_SCOPE, SHEETS_SCOPE])
+            credentials.refresh(Request())
+            granted = credentials.granted_scopes
+            if granted and set(granted) != {DRIVE_SCOPE, SHEETS_SCOPE}:
+                raise SheetsConfigurationError('Sheets OAuth granted scopes do not match. Reauthorize.')
+        drive = build('drive', 'v3', credentials=credentials, cache_discovery=False)
+        sheets = build('sheets', 'v4', credentials=credentials, cache_discovery=False)
         return drive, sheets
     except SheetsSyncError:
         raise
     except Exception as exc:
-        raise SheetsConfigurationError(
-            "Google service-account credentials could not be loaded."
-        ) from exc
+        if type(exc).__name__ == 'RefreshError':
+            raise SheetsConfigurationError('Sheets OAuth token expired or was revoked. Run Google-Sheets-Authorize.cmd.') from None
+        raise SheetsConfigurationError('Google service-account credentials could not be loaded.' if settings.google_service_account_file else 'Sheets OAuth credentials could not be loaded. Reauthorize and check connectivity.') from None
 
 
 def _required_settings(settings: Settings) -> None:
     missing = []
-    if not settings.google_service_account_file:
-        missing.append("GOOGLE_SERVICE_ACCOUNT_FILE")
+    if not credential_file(settings):
+        missing.append('GOOGLE_SERVICE_ACCOUNT_FILE or GOOGLE_SHEETS_OAUTH_FILE')
     if not settings.google_drive_folder_id:
-        missing.append("GOOGLE_DRIVE_FOLDER_ID")
+        missing.append('GOOGLE_DRIVE_FOLDER_ID')
     if not settings.google_sheet_id:
-        missing.append("GOOGLE_SHEET_ID")
+        missing.append('GOOGLE_SHEET_ID')
     if missing:
-        raise SheetsConfigurationError("Missing Google configuration: " + ", ".join(missing))
+        raise SheetsConfigurationError('Missing Google configuration: ' + ', '.join(missing))
 
 
 def validate_configuration(settings: Settings) -> Path:
-    """Validate required IDs and local credential readability without loading credentials."""
+    """Validate IDs and local credential availability without loading secrets."""
     _required_settings(settings)
-    credential_path = Path(settings.google_service_account_file).expanduser()
+    credential_path = Path(credential_file(settings)).expanduser()
     if not credential_path.is_file():
-        raise SheetsConfigurationError("Configured Google service-account file is unavailable.")
+        raise SheetsConfigurationError('Configured Google service-account file is unavailable.' if settings.google_service_account_file else 'Sheets OAuth token yoxdur. Google-Sheets-Authorize.cmd faylini acin.')
     try:
-        with credential_path.open("rb") as key_file:
-            key_file.read(1)
+        with credential_path.open('rb') as key_file: key_file.read(1)
     except OSError:
-        raise SheetsConfigurationError("Configured Google service-account file is not readable.") from None
+        raise SheetsConfigurationError('Configured Google credential file is not readable.') from None
     return credential_path
 
 

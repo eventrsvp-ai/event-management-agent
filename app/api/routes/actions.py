@@ -29,6 +29,7 @@ from app.api.schemas.actions import (ImportOrganizationsRequest, ImportOrganizat
                                      ProcessInboxRequest, ProcessInboxResult)
 from app.api.schemas.common import ErrorResponse, error_body
 from app.config import Settings
+from app.web.invitation_csv import prepare_csv
 
 _ERRORS = {
     403: {"model": ErrorResponse, "description": "Sorğu mənbəyi və ya başlığı yanlışdır."},
@@ -48,7 +49,7 @@ router = APIRouter(prefix="/actions", tags=["Əməliyyatlar"],
 def import_organizations(body: ImportOrganizationsRequest,
                          conn: sqlite3.Connection = Depends(get_db)) -> ImportOrganizationsResult:
     try:
-        counts = db.import_organizations_text(conn, body.csv_text)
+        counts = db.import_organizations_text(conn, prepare_csv(body.csv_text))
     except db.OrganizationImportError as exc:
         raise HTTPException(status_code=422, detail=error_body(
             "INVALID_ORGANIZATION_CSV", f"CSV qəbul edilmədi: {exc}")) from None
@@ -82,7 +83,7 @@ def process_demo_inbox(body: ProcessInboxRequest,
         "SELECT provider_message_id FROM emails WHERE source = 'demo'")}
     results = []
     if body.retry_failed:
-        results += retry_all_failed(conn, settings=settings, analyzer=analyzer)
+        results += retry_all_failed(conn, settings=settings, analyzer=analyzer, source="demo")
     retried = sum(r.action != "not_reprocessed" for r in results)
     results = [r for r in results if r.action != "not_reprocessed"]
     new = [e for e in emails if e.provider_message_id not in known]

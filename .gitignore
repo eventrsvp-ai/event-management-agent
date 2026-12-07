@@ -29,3 +29,11 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+qa-output/
+# Local Gmail OAuth desktop secrets and generated reports
+credentials*.json
+gmail*.json
+client_secret*.json
+*.backup
+ai-evaluation.json

@@ -26,7 +26,10 @@ import re
 from dataclasses import asdict, dataclass
 from typing import Any
 
-import openai
+try:
+    import openai
+except ImportError:
+    openai = None  # local read-only workspace can run without the optional AI SDK
 
 from app.config import Settings, load_settings
 from app.db import redact_text
@@ -411,7 +414,7 @@ def build_request(email: EmailInput, model: str) -> dict[str, Any]:
     }
 
 
-API_STYLES = ("responses", "chat_completions")
+API_STYLES = ("responses", "chat_completions", "gemini_native")
 
 
 def build_chat_request(email: EmailInput, model: str) -> dict[str, Any]:
@@ -600,13 +603,25 @@ def analyze_email(email: EmailInput, *, settings: Settings | None = None,
         return _failure("CONFIGURATION_MISSING",
                         f"OPENAI_API_STYLE must be one of {list(API_STYLES)}", model=model)
 
+    from app.gemini_native import is_gemini, analyze as analyze_gemini
+    if client is None and is_gemini(settings):
+        result = analyze_gemini(email, settings)
+        if not result.ok:
+            from dataclasses import replace
+            from app.gemini_native import user_message
+            result = replace(result, error_message=user_message(result))
+        return result
+    if style == "gemini_native":
+        return _failure("CONFIGURATION_MISSING", "Native Gemini requires the native transport", model=model)
+    if client is None and openai is None:
+        return _failure("CONFIGURATION_MISSING", "OpenAI SDK is not installed", model=model)
     api = client if client is not None else create_client(settings)
     try:
         if style == "chat_completions":
             response = api.chat.completions.create(**build_chat_request(email, settings.openai_model))
         else:
             response = api.responses.create(**build_request(email, settings.openai_model))
-    except openai.OpenAIError as exc:
+    except (openai.OpenAIError if openai is not None else ()) as exc:
         code, detail = _map_api_error(exc)
         return _failure(code, detail, model=model,
                         request_id=getattr(exc, "request_id", None), secrets=secrets)

@@ -100,6 +100,19 @@ class LiveAnalyzer:
 
     def __call__(self, email, *, settings):
         started = perf_counter()
+        from app.gemini_native import is_gemini
+        if is_gemini(settings):
+            # Native Gemini must not be passed an OpenAI client. Token usage is
+            # not exposed by the native result, so leave cost/usage unknown.
+            result = analyze_email(email, settings=settings)
+            self.last = {
+                "seconds": round(perf_counter() - started, 6),
+                "logical_requests": 1,
+                "usage": None,
+                "estimated_usd": None,
+                "model": result.model,
+            }
+            return result
         with create_client(settings) as client:
             # Wrap both APIs; the analyzer uses the one selected by OPENAI_API_STYLE.
             responses = MeasuredResponses(client.responses)

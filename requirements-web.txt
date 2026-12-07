@@ -1,0 +1,10 @@
+# Local web workspace; legacy Streamlit and full test suite use requirements.txt.
+fastapi>=0.128.2,<1
+uvicorn>=0.48,<1
+python-dotenv>=1.0,<2
+openai>=1.68,<4
+httpx>=0.28,<1
+google-auth>=2.35,<3
+google-api-python-client>=2.150,<3
+
+google-auth-oauthlib>=1.2,<2

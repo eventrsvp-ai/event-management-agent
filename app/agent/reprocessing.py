@@ -40,12 +40,15 @@ def retry_failed(conn, email_id: int, *, dependencies=None, settings=None,
 
 
 def retry_all_failed(conn, *, dependencies=None, settings=None, client=None,
-                     analyzer=None) -> list[ProcessingResult]:
+                     analyzer=None, source=None) -> list[ProcessingResult]:
     """Snapshot the failed IDs; each is attempted at most once per invocation."""
     if conn.in_transaction:
         raise RuntimeError("retry must not start in a write transaction")
-    ids = [r[0] for r in conn.execute(
-        "SELECT id FROM emails WHERE processing_state = 'FAILED' "
-        "ORDER BY julianday(received_at), id")]
+    query = "SELECT id FROM emails WHERE processing_state = 'FAILED'"
+    args = ()
+    if source is not None:
+        query += " AND source = ?"
+        args = (source,)
+    ids = [r[0] for r in conn.execute(query + " ORDER BY julianday(received_at), id", args)]
     return [retry_failed(conn, eid, dependencies=dependencies, settings=settings,
                          client=client, analyzer=analyzer) for eid in ids]

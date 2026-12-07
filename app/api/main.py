@@ -38,7 +38,7 @@ DESCRIPTION = """
 """
 
 
-def create_app() -> FastAPI:
+def create_app(*, include_root: bool = True) -> FastAPI:
     application = FastAPI(
         title="Tədbir İdarəetmə Agenti API",
         version=health.API_VERSION,
@@ -83,10 +83,11 @@ def create_app() -> FastAPI:
             return invalid_decision()
         return await http_exception_handler(request, exc)
 
-    @application.get("/", include_in_schema=False)
-    def root() -> dict:
-        return {"service": health.SERVICE_NAME, "docs": "/docs", "redoc": "/redoc",
-                "openapi": "/openapi.json", "health": f"{API_PREFIX}/health"}
+    if include_root:
+        @application.get("/", include_in_schema=False)
+        def root() -> dict:
+            return {"service": health.SERVICE_NAME, "docs": "/docs", "redoc": "/redoc",
+                    "openapi": "/openapi.json", "health": f"{API_PREFIX}/health"}
 
     return application
 

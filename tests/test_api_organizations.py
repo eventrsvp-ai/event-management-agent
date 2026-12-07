@@ -23,7 +23,7 @@ def test_list_returns_the_seven_demo_organizations(client):
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 7
-    assert body["items"] == sorted(_csv_rows(), key=lambda r: r["organization_id"])
+    assert body["items"] == sorted([{**r, "initial_status": "WAITING"} for r in _csv_rows()], key=lambda r: r["organization_id"])
 
 
 def test_single_organization(client):

@@ -437,10 +437,11 @@ def test_schema_v1_database_is_upgraded_without_data_loss(tmp_path):
 
     db.init_db(connection)
 
-    assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert connection.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
     tables = {r[0] for r in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
     assert set(db.EXPECTED_TABLES) == tables
-    assert before == {t: connection.execute(f"SELECT * FROM {t} ORDER BY 1").fetchall() for t in before}
+    assert before == {t: connection.execute(("SELECT organization_id, organization_name, normalized_name, invited_contact_email, email_domain, invitation_thread_id FROM organizations" if t == "organizations" else f"SELECT * FROM {t}")+" ORDER BY 1").fetchall() for t in before}
+    assert {r[0] for r in connection.execute("SELECT initial_status FROM organizations")} == {"WAITING"}
     db.init_db(connection)                                       # idempotent at v2
     connection.close()
 
