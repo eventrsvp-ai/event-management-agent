@@ -1,0 +1,21 @@
+# Render Blueprint for the web workspace (app/web). See docs/RENDER_DEPLOY.md.
+# The public host name is picked up automatically from RENDER_EXTERNAL_HOSTNAME.
+services:
+  - type: web
+    name: eventrsvp-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: python -m app.web.launch
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.16"
+      - key: OPENAI_MODEL
+        value: gemini-3.5-flash
+      - key: OPENAI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: OPENAI_API_STYLE
+        value: chat_completions
+      - key: OPENAI_API_KEY
+        sync: false   # entered once in the Render dashboard; never committed
