@@ -16,6 +16,7 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from app import hosting
 from app.agent import manual_review
 from app.agent.manual_review import ManualReviewError
 from app.api.dependencies import get_db
@@ -30,7 +31,7 @@ ALLOWED_ORIGINS = frozenset({f"http://127.0.0.1:{UI_PORT}", f"http://localhost:{
 
 def require_local_write(request: Request) -> None:
     origin = request.headers.get("origin")
-    if origin is not None and origin not in ALLOWED_ORIGINS:
+    if origin is not None and origin not in ALLOWED_ORIGINS | hosting.public_origins():
         raise HTTPException(status_code=403, detail=error_body(
             "ORIGIN_NOT_ALLOWED", "Bu sorğu icazə verilməyən mənbədən gəlib."))
     if request.headers.get(REQUEST_HEADER) != "1":

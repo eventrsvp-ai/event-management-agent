@@ -14,6 +14,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import hosting
+
 from app.api.routes import (actions, analyzer, demo, health, organizations, processing,
                             review_actions)
 from app.api.schemas.common import error_body
@@ -56,7 +58,7 @@ def create_app(*, include_root: bool = True) -> FastAPI:
     )
     application.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["127.0.0.1", "localhost"],
+        allowed_hosts=hosting.allowed_hosts(),
     )
     for module in (health, organizations, demo, analyzer, processing, review_actions, actions):
         application.include_router(module.router, prefix=API_PREFIX)
