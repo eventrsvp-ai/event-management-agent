@@ -1,7 +1,7 @@
 """Start the local workspace. Seed only a new database; never overwrite existing data."""
 from contextlib import closing
 from app.config import load_settings
-from app import db
+from app import db, hosting
 from app.bootstrap import run
 import uvicorn
 
@@ -20,7 +20,9 @@ def main():
                 with closing(sqlite3.connect(backup)) as dest: conn.backup(dest)
                 print(f"Schema migration backup: {backup}")
             db.init_db(conn)
-    print('EventRSVP AI: http://127.0.0.1:8501/')
-    uvicorn.run('app.web.server:app', host='127.0.0.1', port=8501)
+    host, port = hosting.bind_address()
+    print(f'EventRSVP AI: http://{"127.0.0.1" if host == "0.0.0.0" else host}:{port}/')
+    uvicorn.run('app.web.server:app', host=host, port=port, proxy_headers=True,
+                forwarded_allow_ips='*' if host == '0.0.0.0' else '127.0.0.1')
 
 if __name__ == '__main__': main()
